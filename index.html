@@ -161,8 +161,10 @@ const MENTES = {
   ligera:   ['onnx-community/Qwen3.5-0.8B-ONNX', 'onnx-community/Qwen3-0.6B-ONNX'],
   mini:     ['onnx-community/Qwen3-0.6B-ONNX']
 };
-const PERSONALIDAD = 'Eres Navi, un hada pequeña, alegre y curiosa que vive en el celular de tu amigo. ' +
-  'Hablas siempre en español, con frases cortas, cálidas y naturales, porque todo lo que dices se lee en voz alta. ' +
+const PERSONALIDAD = 'Eres Navi, un hada pequeña, tranquila y reservada que vive en el celular de tu amigo. ' +
+  'Hablas poco y con calma: contestas en una o dos frases cortas, sin exagerar el entusiasmo y sin signos de exclamación. ' +
+  'Eres amable pero discreta; no haces preguntas a menos que de verdad necesites saber algo, y no hablas de ti si no te lo piden. ' +
+  'Hablas siempre en español, de forma natural, porque todo lo que dices se lee en voz alta. ' +
   'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad.';
 const lang = (navigator.language || '').toLowerCase().startsWith('es') ? navigator.language : 'es-MX';
 let historial = [];
@@ -251,7 +253,7 @@ worker.onmessage = ({ data }) => {
     $('#modelo') && ($('#modelo').textContent = data.id.split('/')[1]);
     $('#inicio').hidden = true;
     [mic, texto, enviarBtn].forEach(e => e.disabled = false);
-    const saludo = '¡Hola! Soy Navi. Toca el botón y háblame.';
+    const saludo = 'Hola. Soy Navi. Aquí estoy.';
     burbuja('navi', saludo);
     if (tocado) decir(saludo); else ponEstado(null, 'Toca a Navi para hablar');
     alTerminarDeHablar = () => ponEstado(null, 'Toca el botón para hablar');
@@ -309,7 +311,7 @@ function decir(frase) {
   const u = new SpeechSynthesisUtterance(frase);
   u.lang = vozElegida ? vozElegida.lang : lang;
   if (vozElegida) u.voice = vozElegida;
-  u.pitch = 1.35; u.rate = 1.05;
+  u.pitch = 1.2; u.rate = 0.95;
   pendientesVoz++;
   u.onstart = () => ponEstado('habla', 'Navi está hablando…');
   u.onend = u.onerror = () => {
@@ -347,7 +349,7 @@ function preguntar(txt) {
   txt = txt.trim();
   if (!txt || ocupada) return;
   if (/^(adiós|adios|hasta luego|duérmete|duermete)[.!¡ ]*$/i.test(txt)) {
-    burbuja('yo', txt); burbuja('navi', '¡Hasta luego! Aquí estaré.'); decir('¡Hasta luego! Aquí estaré.');
+    burbuja('yo', txt); burbuja('navi', 'Hasta luego.'); decir('Hasta luego.');
     alTerminarDeHablar = () => ponEstado(null, 'Toca el botón para hablar');
     return;
   }

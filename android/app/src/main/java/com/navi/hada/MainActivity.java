@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         {"https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"},
         {"https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/main/Qwen_Qwen3.5-2B-Q4_K_M.gguf"},
     };
-    private static final int PEDIR_MIC = 1, PEDIR_ARCHIVO = 2;
+    private static final int PEDIR_MIC = 1, PEDIR_ARCHIVO = 2, PEDIR_VOZ = 3;
 
     private WebView web;
     private SharedPreferences prefs;
@@ -90,8 +90,8 @@ public class MainActivity extends Activity {
                 int r = tts.setLanguage(l);
                 if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) break;
             }
-            tts.setPitch(1.3f);
-            tts.setSpeechRate(1.05f);
+            tts.setPitch(1.15f);
+            tts.setSpeechRate(0.95f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { evento("hablaInicio", null); }
                 @Override public void onDone(String id) { evento("hablaFin", null); }
@@ -220,6 +220,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PEDIR_VOZ) {
+            ArrayList<String> l = (res == RESULT_OK && data != null) ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            if (l != null && !l.isEmpty() && !l.get(0).isEmpty()) evento("oido", obj("texto", l.get(0)));
+            else evento("oidoError", obj("silencio", res == RESULT_OK, "codigo", -1, "msg", ""));
+            return;
+        }
         if (req != PEDIR_ARCHIVO) return;
         if (res != RESULT_OK || data == null || data.getData() == null) { evento("error", obj("msg", "No elegiste ningún archivo.")); return; }
         final Uri uri = data.getData();
@@ -248,46 +254,108 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- oído
+    // Primero intenta escuchar dentro de la app. Si el reconocedor del teléfono
+    // falla (no hay paquete de idioma, servicio ocupado o roto), usa la ventanita
+    // de voz de Google, que funciona en casi todos los Android.
+    private boolean usarVentana = false;
+    private boolean reintentado = false;
+
+    private Intent intentoVoz() {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-MX");
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 1500L);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 1500L);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 2000L);
+        return i;
+    }
+
+    private void tirarOido() {
+        if (oido != null) { try { oido.cancel(); oido.destroy(); } catch (Exception ignored) {} oido = null; }
+    }
+
+    private void abrirVentanaVoz() {
+        Intent i = intentoVoz();
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Háblale a Navi");
+        try {
+            startActivityForResult(i, PEDIR_VOZ);
+            evento("escuchando", null);
+        } catch (Exception e) {
+            evento("oidoError", obj("msg", "No encontré reconocimiento de voz. Instala o actualiza la app de Google y vuelve a intentar."));
+        }
+    }
+
+    private static String mensajeError(int e) {
+        switch (e) {
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Necesito permiso para usar el micrófono.";
+            case SpeechRecognizer.ERROR_AUDIO: return "No pude usar el micrófono. ¿Otra app lo está usando?";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "Para entenderte necesito internet. Revisa tu conexión.";
+            default: return "No pude escucharte (error " + e + "). Toca a Navi para intentar otra vez.";
+        }
+    }
+
     private void escuchar() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PEDIR_MIC);
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            evento("oidoError", obj("msg", "Este teléfono no tiene reconocimiento de voz. Instala o activa la app de Google."));
-            return;
-        }
         if (tts != null) tts.stop();
+        if (usarVentana || !SpeechRecognizer.isRecognitionAvailable(this)) { abrirVentanaVoz(); return; }
         if (oido == null) {
             oido = SpeechRecognizer.createSpeechRecognizer(this);
             oido.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle p) { evento("escuchando", null); }
-                @Override public void onBeginningOfSpeech() {}
+                @Override public void onBeginningOfSpeech() { evento("teOigo", null); }
                 @Override public void onRmsChanged(float v) {}
                 @Override public void onBufferReceived(byte[] b) {}
                 @Override public void onEndOfSpeech() {}
                 @Override public void onEvent(int t, Bundle p) {}
                 @Override public void onError(int e) {
                     boolean silencio = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
-                    evento("oidoError", obj("silencio", silencio, "codigo", e,
-                        "msg", e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "Necesito permiso para usar el micrófono." : ""));
+                    if (silencio) { reintentado = false; evento("oidoError", obj("silencio", true, "codigo", e, "msg", "")); return; }
+                    // Cualquier otro error deja al reconocedor en mal estado: se crea uno nuevo.
+                    tirarOido();
+                    if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || e == SpeechRecognizer.ERROR_AUDIO
+                            || e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                        evento("oidoError", obj("silencio", false, "codigo", e, "msg", mensajeError(e)));
+                        return;
+                    }
+                    if (!reintentado) {
+                        // Ocupado o fallo pasajero: un intento más con un reconocedor nuevo.
+                        reintentado = true;
+                        web.postDelayed(MainActivity.this::escuchar, 400);
+                        return;
+                    }
+                    // Sigue fallando (sin idioma, servicio roto...): usa la ventana de Google.
+                    reintentado = false;
+                    usarVentana = true;
+                    abrirVentanaVoz();
                 }
                 @Override public void onPartialResults(Bundle r) {
                     ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (l != null && !l.isEmpty()) evento("parcial", obj("texto", l.get(0)));
+                    if (l != null && !l.isEmpty() && !l.get(0).isEmpty()) evento("parcial", obj("texto", l.get(0)));
                 }
                 @Override public void onResults(Bundle r) {
+                    reintentado = false;
                     ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     evento("oido", obj("texto", l != null && !l.isEmpty() ? l.get(0) : ""));
                 }
             });
         }
-        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        Intent i = intentoVoz();
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-        oido.startListening(i);
+        try {
+            oido.cancel();
+            oido.startListening(i);
+        } catch (Exception ex) {
+            tirarOido();
+            usarVentana = true;
+            abrirVentanaVoz();
+        }
     }
 
     @Override
@@ -336,7 +404,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         Motor.parar();
-        if (oido != null) oido.destroy();
+        tirarOido();
         if (tts != null) tts.shutdown();
         hiloMente.execute(Motor::liberar);
         hiloMente.shutdown();

@@ -152,8 +152,10 @@ const hada = $('#hada'), estado = $('#estado'), chat = $('#chat'), mic = $('#mic
 $('#cielo').innerHTML = Array.from({length: 12}, () =>
   `<i class="luz" style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*5}s"></i>`).join('');
 
-const PERSONALIDAD = 'Eres Navi, un hada pequeña, alegre y curiosa que vive en el celular de tu amigo. ' +
-  'Hablas siempre en español, con frases cortas, cálidas y naturales, porque todo lo que dices se lee en voz alta. ' +
+const PERSONALIDAD = 'Eres Navi, un hada pequeña, tranquila y reservada que vive en el celular de tu amigo. ' +
+  'Hablas poco y con calma: contestas en una o dos frases cortas, sin exagerar el entusiasmo y sin signos de exclamación. ' +
+  'Eres amable pero discreta; no haces preguntas a menos que de verdad necesites saber algo, y no hablas de ti si no te lo piden. ' +
+  'Hablas siempre en español, de forma natural, porque todo lo que dices se lee en voz alta. ' +
   'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad.';
 let historial = [];
 let ocupada = false, escuchando = false, respuesta = null;
@@ -230,7 +232,7 @@ function preguntar(txt) {
   txt = txt.trim();
   if (!txt || ocupada) return;
   if (/^(adiós|adios|hasta luego|duérmete|duermete)[.!¡ ]*$/i.test(txt)) {
-    burbuja('yo', txt); burbuja('navi', '¡Hasta luego! Aquí estaré.'); decir('¡Hasta luego! Aquí estaré.');
+    burbuja('yo', txt); burbuja('navi', 'Hasta luego.'); decir('Hasta luego.');
     alTerminarDeHablar = () => ponEstado(null, 'Toca a Navi para hablar');
     return;
   }
@@ -280,7 +282,7 @@ window.naviEvento = e => {
       sincronizado = false;
       $('#inicio').hidden = true;
       [mic, texto, enviarBtn].forEach(x => x.disabled = false);
-      const saludo = '¡Hola! Soy Navi. Toca el botón y háblame.';
+      const saludo = 'Hola. Soy Navi. Aquí estoy.';
       burbuja('navi', saludo);
       alTerminarDeHablar = () => { if (modoConv) escuchar(); else ponEstado(null, 'Toca a Navi para hablar'); };
       decir(saludo);
@@ -292,6 +294,7 @@ window.naviEvento = e => {
       $('#progreso').textContent = e.msg;
       break;
     case 'escuchando': ponEstado('escucha', 'Te escucho…'); break;
+    case 'teOigo': estado.textContent = 'Te oigo…'; break;
     case 'parcial': estado.textContent = '“' + e.texto + '”'; break;
     case 'oido':
       finEscucha();
@@ -319,7 +322,7 @@ window.naviEvento = e => {
         N.preguntar(armarPrompt(), false);
         break;
       }
-      if (e.error) respuesta.crudo ||= 'Ups, algo falló en mi cabecita. ¿Lo intentamos otra vez?';
+      if (e.error) respuesta.crudo ||= 'Algo falló. Inténtalo otra vez.';
       sincronizado = !e.error;
       actualizarRespuesta(true);
       break;

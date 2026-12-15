@@ -1,0 +1,338 @@
+package com.navi.hada;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Navi nativa: la interfaz del hada está dentro de la app (assets/index.html) y todo
+ * lo demás lo hace Android: escuchar (SpeechRecognizer), hablar (TextToSpeech)
+ * y pensar (Qwen 3.5 con llama.cpp, en el propio teléfono).
+ */
+public class MainActivity extends Activity {
+
+    // Posibles orígenes de cada modelo GGUF; se prueba uno tras otro.
+    private static final String[][] MODELOS_LIGERA = {
+        {"https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"},
+        {"https://huggingface.co/lmstudio-community/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"},
+        {"https://huggingface.co/bartowski/Qwen_Qwen3.5-0.8B-GGUF/resolve/main/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"},
+    };
+    private static final String[][] MODELOS_COMPLETA = {
+        {"https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"},
+        {"https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"},
+        {"https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/main/Qwen_Qwen3.5-2B-Q4_K_M.gguf"},
+    };
+    private static final int PEDIR_MIC = 1, PEDIR_ARCHIVO = 2;
+
+    private WebView web;
+    private SharedPreferences prefs;
+    private final ExecutorService hiloMente = Executors.newSingleThreadExecutor();
+    private final ExecutorService hiloDescarga = Executors.newSingleThreadExecutor();
+    private volatile boolean mente_lista = false;
+
+    private TextToSpeech tts;
+    private boolean ttsListo = false;
+    private SpeechRecognizer oido;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Color.parseColor("#1A0F2E"));
+        getWindow().setNavigationBarColor(Color.parseColor("#1A0F2E"));
+        prefs = getSharedPreferences("navi", MODE_PRIVATE);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#1A0F2E"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Puente(), "NaviNativo");
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+
+        tts = new TextToSpeech(this, estado -> {
+            if (estado != TextToSpeech.SUCCESS) return;
+            Locale[] idiomas = {new Locale("es", "MX"), new Locale("es", "US"), new Locale("es", "ES"), new Locale("es")};
+            for (Locale l : idiomas) {
+                int r = tts.setLanguage(l);
+                if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) break;
+            }
+            tts.setPitch(1.3f);
+            tts.setSpeechRate(1.05f);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { evento("hablaInicio", null); }
+                @Override public void onDone(String id) { evento("hablaFin", null); }
+                @Override public void onError(String id) { evento("hablaFin", null); }
+                @Override public void onStop(String id, boolean interrumpido) { evento("hablaFin", null); }
+            });
+            ttsListo = true;
+        });
+
+        hiloMente.execute(() -> Motor.iniciar(getApplicationInfo().nativeLibraryDir));
+    }
+
+    // ---------------------------------------------------------------- eventos hacia el hada
+    private void evento(String tipo, JSONObject datos) {
+        try {
+            JSONObject o = datos != null ? datos : new JSONObject();
+            o.put("tipo", tipo);
+            final String js = "window.naviEvento && window.naviEvento(" + o + ")";
+            runOnUiThread(() -> web.evaluateJavascript(js, null));
+        } catch (Exception ignored) {}
+    }
+
+    private static JSONObject obj(Object... kv) {
+        JSONObject o = new JSONObject();
+        try { for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) {}
+        return o;
+    }
+
+    // ---------------------------------------------------------------- mente
+    private void cargarMente(File f) {
+        hiloMente.execute(() -> {
+            evento("cargando", null);
+            int hilos = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
+            mente_lista = Motor.cargar(f.getAbsolutePath(), 4096, hilos);
+            if (mente_lista) {
+                prefs.edit().putString("modelo", f.getAbsolutePath()).apply();
+                evento("lista", obj("modelo", f.getName()));
+            } else {
+                evento("error", obj("msg", "No pude abrir la mente de Navi. Puede que al teléfono le falte memoria; prueba con Navi ligera."));
+            }
+        });
+    }
+
+    private void descargar(String cual) {
+        final String[][] urls = "completa".equals(cual) ? MODELOS_COMPLETA : MODELOS_LIGERA;
+        final File destino = new File(getFilesDir(), "navi-" + cual + ".gguf");
+        if (destino.exists() && esGguf(destino)) { cargarMente(destino); return; }
+        runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        hiloDescarga.execute(() -> {
+            String ultimoError = "";
+            for (String[] u : urls) {
+                File parcial = new File(getFilesDir(), "navi-" + cual + "-" + Integer.toHexString(u[0].hashCode()) + ".part");
+                try {
+                    int r = bajar(u[0], parcial);
+                    if (r == 404 || r == 401 || r == 403) { ultimoError = "HTTP " + r; continue; }
+                    if (!esGguf(parcial)) { parcial.delete(); ultimoError = "archivo no válido"; continue; }
+                    if (destino.exists()) destino.delete();
+                    if (!parcial.renameTo(destino)) throw new Exception("no se pudo guardar");
+                    runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+                    cargarMente(destino);
+                    return;
+                } catch (Exception e) {
+                    ultimoError = e.getMessage() == null ? e.toString() : e.getMessage();
+                    runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+                    evento("error", obj("msg", "Se cortó la descarga. Toca otra vez para continuar donde se quedó.", "detalle", ultimoError));
+                    return;
+                }
+            }
+            runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            evento("error", obj("msg", "No encontré la mente de Navi para descargar. Puedes elegir un archivo .gguf que ya tengas.", "detalle", ultimoError));
+        });
+    }
+
+    /** Descarga con reanudación. Devuelve el código HTTP si no se encontró, o 200 si terminó. */
+    private int bajar(String url, File parcial) throws Exception {
+        long ya = parcial.exists() ? parcial.length() : 0;
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "Navi-Android");
+        if (ya > 0) c.setRequestProperty("Range", "bytes=" + ya + "-");
+        int codigo = c.getResponseCode();
+        if (codigo == 404 || codigo == 401 || codigo == 403) { c.disconnect(); return codigo; }
+        if (codigo == 416) { c.disconnect(); return 200; } // ya estaba completo
+        boolean anexar = codigo == 206;
+        if (!anexar) ya = 0;
+        if (codigo != 200 && codigo != 206) throw new Exception("HTTP " + codigo);
+        long total = c.getContentLengthLong();
+        if (total > 0) total += ya;
+        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(parcial, anexar)) {
+            byte[] buf = new byte[1 << 16];
+            long hecho = ya, ultimo = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                hecho += n;
+                long ahora = System.currentTimeMillis();
+                if (ahora - ultimo > 300) {
+                    ultimo = ahora;
+                    evento("progreso", obj("hecho", hecho, "total", total));
+                }
+            }
+        } finally {
+            c.disconnect();
+        }
+        return 200;
+    }
+
+    private static boolean esGguf(File f) {
+        if (f.length() < 1024) return false;
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] m = new byte[4];
+            return in.read(m) == 4 && m[0] == 'G' && m[1] == 'G' && m[2] == 'U' && m[3] == 'F';
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PEDIR_ARCHIVO) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) { evento("error", obj("msg", "No elegiste ningún archivo.")); return; }
+        final Uri uri = data.getData();
+        final File destino = new File(getFilesDir(), "navi-propia.gguf");
+        hiloDescarga.execute(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(destino)) {
+                byte[] buf = new byte[1 << 16];
+                long hecho = 0, ultimo = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    hecho += n;
+                    if (System.currentTimeMillis() - ultimo > 300) {
+                        ultimo = System.currentTimeMillis();
+                        evento("progreso", obj("hecho", hecho, "total", -1));
+                    }
+                }
+            } catch (Exception e) {
+                evento("error", obj("msg", "No pude copiar ese archivo."));
+                return;
+            }
+            if (!esGguf(destino)) { destino.delete(); evento("error", obj("msg", "Ese archivo no es un modelo .gguf.")); return; }
+            cargarMente(destino);
+        });
+    }
+
+    // ---------------------------------------------------------------- oído
+    private void escuchar() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PEDIR_MIC);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            evento("oidoError", obj("msg", "Este teléfono no tiene reconocimiento de voz. Instala o activa la app de Google."));
+            return;
+        }
+        if (tts != null) tts.stop();
+        if (oido == null) {
+            oido = SpeechRecognizer.createSpeechRecognizer(this);
+            oido.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle p) { evento("escuchando", null); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float v) {}
+                @Override public void onBufferReceived(byte[] b) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onEvent(int t, Bundle p) {}
+                @Override public void onError(int e) {
+                    boolean silencio = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                    evento("oidoError", obj("silencio", silencio, "codigo", e,
+                        "msg", e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "Necesito permiso para usar el micrófono." : ""));
+                }
+                @Override public void onPartialResults(Bundle r) {
+                    ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (l != null && !l.isEmpty()) evento("parcial", obj("texto", l.get(0)));
+                }
+                @Override public void onResults(Bundle r) {
+                    ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    evento("oido", obj("texto", l != null && !l.isEmpty() ? l.get(0) : ""));
+                }
+            });
+        }
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        oido.startListening(i);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        super.onRequestPermissionsResult(req, p, r);
+        if (req != PEDIR_MIC) return;
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) escuchar();
+        else evento("oidoError", obj("msg", "Necesito permiso para usar el micrófono."));
+    }
+
+    // ---------------------------------------------------------------- puente con el JavaScript del hada
+    private class Puente {
+        @JavascriptInterface public String estado() {
+            String m = prefs.getString("modelo", null);
+            boolean guardada = m != null && new File(m).exists();
+            return obj("guardada", guardada, "lista", mente_lista).toString();
+        }
+        @JavascriptInterface public void despertarGuardada() {
+            String m = prefs.getString("modelo", null);
+            if (m != null && new File(m).exists()) cargarMente(new File(m));
+        }
+        @JavascriptInterface public void descargar(String cual) { MainActivity.this.descargar(cual); }
+        @JavascriptInterface public void elegirArchivo() {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, PEDIR_ARCHIVO);
+        }
+        @JavascriptInterface public void escuchar() { runOnUiThread(MainActivity.this::escuchar); }
+        @JavascriptInterface public void dejarDeEscuchar() { runOnUiThread(() -> { if (oido != null) oido.stopListening(); }); }
+        @JavascriptInterface public void decir(String texto) {
+            if (!ttsListo) { evento("hablaFin", null); return; }
+            tts.speak(texto, TextToSpeech.QUEUE_ADD, null, "n" + System.nanoTime());
+        }
+        @JavascriptInterface public void callar() { if (tts != null) tts.stop(); }
+        @JavascriptInterface public void preguntar(String prompt) {
+            hiloMente.execute(() -> {
+                int r = Motor.generar(prompt, 300, texto ->
+                    evento("trozo", obj("t", new String(texto, StandardCharsets.UTF_8))));
+                evento("fin", r < 0 ? obj("error", r) : null);
+            });
+        }
+        @JavascriptInterface public void parar() { Motor.parar(); }
+    }
+
+    @Override
+    protected void onDestroy() {
+        Motor.parar();
+        if (oido != null) oido.destroy();
+        if (tts != null) tts.shutdown();
+        hiloMente.execute(Motor::liberar);
+        hiloMente.shutdown();
+        super.onDestroy();
+    }
+}

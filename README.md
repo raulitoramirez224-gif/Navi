@@ -64,9 +64,28 @@ Página publicada: https://raulitoramirez224-gif.github.io/Navi/
 
 ## App para Android (APK)
 
-`Navi.apk` instala Navi como app en Android. La app abre la página de Navi
-a pantalla completa usando Chrome, así que funcionan el micrófono, la voz y WebGPU.
+`Navi.apk` es Navi como app nativa: todo pasa dentro del teléfono, sin abrir ninguna página web.
+
+| Parte | Cómo lo hace la app |
+|-------|---------------------|
+| Oído | Reconocimiento de voz de Android |
+| Voz | Texto a voz de Android |
+| Mente | Qwen 3.5 (GGUF) con [llama.cpp](https://github.com/ggml-org/llama.cpp), en el propio celular |
+| Hada | Interfaz guardada dentro de la app |
+
+La primera vez descarga la mente (Qwen 3.5 0.8B o 2B) y la descarga se reanuda si se corta.
+También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
+
 Descarga directa: https://raulitoramirez224-gif.github.io/Navi/Navi.apk
 
-El código de la app está en `android/`. Para compilarla:
-`cd android && gradle assembleRelease` (necesita el SDK de Android en `ANDROID_HOME`).
+Requisitos: Android 9 o superior, procesador de 64 bits (arm64).
+
+### Compilar la app
+
+```bash
+cd android
+gradle assembleRelease            # descarga llama.cpp automáticamente
+# o con una copia local:
+gradle assembleRelease -PllamaSrc=/ruta/a/llama.cpp
+```
+Necesita el SDK de Android (`ANDROID_HOME`) con el NDK 29.0.14206865 y CMake 3.31.6.

@@ -68,6 +68,9 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 #opciones{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft)}
 #opciones label{display:flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
 #opciones input{width:20px;height:20px;accent-color:var(--mint)}
+#cambiar{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);color:var(--soft)}
+.op input{flex:none}
+.op[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 #inicio{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(18,9,34,.72);backdrop-filter:blur(6px)}
 #inicio[hidden]{display:none}
 .tarjeta{width:100%;max-width:440px;background:#25143f;border:1px solid var(--line);border-radius:24px;padding:22px}
@@ -93,6 +96,9 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
   <h1>Navi</h1>
   <div id="opciones">
     <label><input type="checkbox" id="continuo" checked> Conversación continua</label>
+    <a id="cambiar" href="?elegir" aria-label="Cambiar la mente de Navi" title="Cambiar la mente de Navi">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </a>
   </div>
 </header>
 
@@ -139,7 +145,8 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
     <p>Navi piensa dentro de tu celular. La primera vez descarga su mente; después ya queda guardada. Mejor con wifi.</p>
     <label class="op"><input type="radio" name="mente" value="mini"><div><b>Navi mini</b><span>Qwen 3 0.6B · unos 400 MB · la que carga más rápido</span></div></label>
     <label class="op"><input type="radio" name="mente" value="ligera" checked><div><b>Navi ligera</b><span>Qwen 3.5 0.8B · unos 600 MB · recomendada</span></div></label>
-    <label class="op"><input type="radio" name="mente" value="completa"><div><b>Navi completa</b><span>Qwen 3.5 2B · unos 1.5 GB · la más lista, celulares recientes</span></div></label>
+    <label class="op"><input type="radio" name="mente" value="completa"><div><b>Navi completa</b><span>Qwen 3.5 2B · unos 1.5 GB · más lista, celulares recientes</span></div></label>
+    <label class="op" id="opUltra"><input type="radio" name="mente" value="ultra"><div><b>Navi ultra</b><span>Qwen 3.5 4B · unos 3 GB · la más avanzada, para PC o celulares de gama alta con WebGPU</span></div></label>
     <button id="despertar">Despertar a Navi</button>
     <div id="barra"><div></div></div>
     <div id="progreso"></div>
@@ -157,6 +164,7 @@ $('#cielo').innerHTML = Array.from({length: 22}, () =>
   `<i class="luz" style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*5}s"></i>`).join('');
 
 const MENTES = {
+  ultra:    ['onnx-community/Qwen3.5-4B-ONNX', 'onnx-community/Qwen3.5-2B-ONNX', 'onnx-community/Qwen3.5-0.8B-ONNX'],
   completa: ['onnx-community/Qwen3.5-2B-ONNX', 'onnx-community/Qwen3.5-0.8B-ONNX', 'onnx-community/Qwen3-0.6B-ONNX'],
   ligera:   ['onnx-community/Qwen3.5-0.8B-ONNX', 'onnx-community/Qwen3-0.6B-ONNX'],
   mini:     ['onnx-community/Qwen3-0.6B-ONNX']
@@ -171,6 +179,13 @@ let historial = [];
 let ocupada = false;
 
 try { const m = localStorage.getItem('navi-mente'); if (m && MENTES[m]) document.querySelector(`input[value=${m}]`).checked = true; } catch {}
+// Sin WebGPU, Navi ultra sería demasiado lenta: solo se ofrece con WebGPU.
+if (!('gpu' in navigator)) {
+  const u = $('#opUltra'), r = u.querySelector('input');
+  u.setAttribute('aria-disabled', 'true'); r.disabled = true;
+  u.querySelector('span').textContent = 'Qwen 3.5 4B · necesita un navegador con WebGPU (Chrome o Edge recientes)';
+  if (r.checked) document.querySelector('input[value=ligera]').checked = true;
+}
 
 function ponEstado(clase, txt) {
   hada.classList.remove('escucha', 'piensa', 'habla');
@@ -284,6 +299,7 @@ function despertar() {
 (async () => {
   try {
     const m = localStorage.getItem('navi-mente');
+    if (new URLSearchParams(location.search).has('elegir')) { history.replaceState(null, '', location.pathname); return; }
     if (!m || !MENTES[m] || !('caches' in window)) return;
     const claves = await (await caches.open('transformers-cache')).keys();
     if (claves.some(r => r.url.includes(MENTES[m][0]))) {

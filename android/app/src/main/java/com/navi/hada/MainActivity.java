@@ -53,6 +53,16 @@ public class MainActivity extends Activity {
         {"https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"},
         {"https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/main/Qwen_Qwen3.5-2B-Q4_K_M.gguf"},
     };
+    private static final String[][] MODELOS_ULTRA = {
+        {"https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"},
+        {"https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"},
+        {"https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF/resolve/main/Qwen_Qwen3.5-4B-Q4_K_M.gguf"},
+    };
+    // Espacio aproximado que necesita cada mente (MB), con margen.
+    private static long mbNecesarios(String cual) {
+        return "ultra".equals(cual) ? 3000 : "completa".equals(cual) ? 1500 : 700;
+    }
+    private static final String[] MENTES = {"ligera", "completa", "ultra"};
     private static final int PEDIR_MIC = 1, PEDIR_ARCHIVO = 2, PEDIR_VOZ = 3;
 
     private WebView web;
@@ -127,6 +137,8 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- mente
     private void cargarMente(File f) {
+        Motor.parar();
+        mente_lista = false;
         hiloMente.execute(() -> {
             evento("cargando", null);
             int nucleos = Runtime.getRuntime().availableProcessors();
@@ -136,15 +148,21 @@ public class MainActivity extends Activity {
                 prefs.edit().putString("modelo", f.getAbsolutePath()).apply();
                 evento("lista", obj("modelo", f.getName()));
             } else {
-                evento("error", obj("msg", "No pude abrir la mente de Navi. Puede que al teléfono le falte memoria; prueba con Navi ligera."));
+                evento("error", obj("msg", "No pude abrir la mente de Navi. Puede que al teléfono le falte memoria; prueba con una mente más pequeña."));
             }
         });
     }
 
     private void descargar(String cual) {
-        final String[][] urls = "completa".equals(cual) ? MODELOS_COMPLETA : MODELOS_LIGERA;
+        final String[][] urls = "ultra".equals(cual) ? MODELOS_ULTRA : "completa".equals(cual) ? MODELOS_COMPLETA : MODELOS_LIGERA;
         final File destino = new File(getFilesDir(), "navi-" + cual + ".gguf");
         if (destino.exists() && esGguf(destino)) { cargarMente(destino); return; }
+        long libreMb = getFilesDir().getUsableSpace() / (1024 * 1024);
+        if (libreMb < mbNecesarios(cual)) {
+            evento("error", obj("msg", "No hay espacio suficiente. Esta mente necesita unos " + mbNecesarios(cual)
+                + " MB libres y tu celular tiene " + libreMb + " MB."));
+            return;
+        }
         runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
         hiloDescarga.execute(() -> {
             String ultimoError = "";
@@ -371,7 +389,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String estado() {
             String m = prefs.getString("modelo", null);
             boolean guardada = m != null && new File(m).exists();
-            return obj("guardada", guardada, "lista", mente_lista).toString();
+            JSONObject o = obj("guardada", guardada, "lista", mente_lista,
+                "actual", m == null ? "" : new File(m).getName().replace("navi-", "").replace(".gguf", ""));
+            try {
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+                o.put("ramGB", Math.round(mi.totalMem / 1e9));
+                org.json.JSONArray d = new org.json.JSONArray();
+                for (String c : MENTES) if (new File(getFilesDir(), "navi-" + c + ".gguf").exists()) d.put(c);
+                o.put("descargadas", d);
+            } catch (Exception ignored) {}
+            return o.toString();
         }
         @JavascriptInterface public void despertarGuardada() {
             String m = prefs.getString("modelo", null);

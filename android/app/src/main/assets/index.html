@@ -59,12 +59,12 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 #opciones input{width:20px;height:20px;accent-color:var(--mint)}
 #inicio{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(18,9,34,.72);background:rgba(18,9,34,.9)}
 #inicio[hidden]{display:none}
-.tarjeta{width:100%;max-width:440px;background:#25143f;border:1px solid var(--line);border-radius:24px;padding:22px}
+.tarjeta{width:100%;max-width:440px;max-height:calc(100dvh - 40px);overflow-y:auto;background:#25143f;border:1px solid var(--line);border-radius:24px;padding:22px}
 .tarjeta h2{margin:0 0 6px;font-size:28px;line-height:1.1;font-weight:600}
 .tarjeta p{margin:0 0 14px;color:var(--soft);font-size:16px}
 .op{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer}
 .op:has(input:checked){border-color:var(--mint);background:rgba(127,245,208,.08)}
-.op input{margin-top:4px;width:20px;height:20px;accent-color:var(--mint)}
+.op input{flex:none;margin-top:4px;width:20px;height:20px;accent-color:var(--mint)}
 .op b{display:block;font-weight:600}.op span{font-size:14px;color:var(--soft)}
 #despertar{width:100%;height:54px;border:0;border-radius:27px;margin-top:6px;cursor:pointer;font-weight:600;font-size:18px;background:var(--mint);color:#1a0f2e}
 #despertar:disabled{opacity:.5}
@@ -82,6 +82,9 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
   <h1>Navi</h1>
   <div id="opciones">
     <button id="modo" aria-pressed="false">Modo conversación</button>
+    <button id="cambiar" aria-label="Cambiar la mente de Navi" title="Cambiar la mente de Navi" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
   </div>
 </header>
 
@@ -128,9 +131,12 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
     <p id="textoInicio">La primera vez Navi descarga su mente (necesita internet). Después piensa dentro de tu celular, sin internet.</p>
     <div id="opcionesMente">
       <label class="op"><input type="radio" name="mente" value="ligera" checked><div><b>Navi ligera</b><span>Qwen 3.5 0.8B · unos 550 MB · recomendada</span></div></label>
-      <label class="op"><input type="radio" name="mente" value="completa"><div><b>Navi completa</b><span>Qwen 3.5 2B · unos 1.3 GB · la más lista, celulares con 6 GB de RAM o más</span></div></label>
+      <label class="op"><input type="radio" name="mente" value="completa"><div><b>Navi completa</b><span>Qwen 3.5 2B · unos 1.3 GB · más lista, celulares con 6 GB de RAM o más</span></div></label>
+      <label class="op"><input type="radio" name="mente" value="ultra"><div><b>Navi ultra</b><span>Qwen 3.5 4B · unos 2.7 GB · la más avanzada, para celulares de gama alta con 8 GB de RAM o más</span></div></label>
+      <p id="avisoRam" hidden></p>
       <button id="despertar">Despertar a Navi</button>
       <button id="archivo" class="sec">Usar un archivo .gguf que ya tengo</button>
+      <button id="cancelar" class="sec" hidden>Cancelar</button>
     </div>
     <div id="barra"><div></div></div>
     <div id="progreso"></div>
@@ -141,6 +147,12 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 #modo{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--mint);background:transparent;color:var(--mint);font-size:15px;font-weight:500;cursor:pointer}
 #modo[aria-pressed=true]{background:var(--mint);color:#1a0f2e}
 #modo[aria-pressed=true]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a0f2e;margin-right:8px;animation:latido 1s infinite}
+#opciones{display:flex;gap:8px;align-items:center}
+#cambiar{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--soft);cursor:pointer}
+#cambiar[hidden]{display:none}
+#avisoRam{font-size:14px;color:#ffd58a;margin:0 0 10px}
+.op .ya{display:inline}
+.op .ya{color:var(--mint)}
 .sec{width:100%;min-height:48px;margin-top:10px;border-radius:24px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:15px;color:var(--soft)}
 </style>
 <script>
@@ -273,6 +285,9 @@ window.naviEvento = e => {
       break;
     }
     case 'cargando':
+      lista = false;
+      [mic, texto, enviarBtn].forEach(x => x.disabled = true);
+      $('#cancelar').hidden = true;
       $('#opcionesMente').hidden = true;
       $('#barra div').style.width = '100%';
       $('#progreso').textContent = 'Navi está despertando…';
@@ -282,7 +297,9 @@ window.naviEvento = e => {
       sincronizado = false;
       $('#inicio').hidden = true;
       [mic, texto, enviarBtn].forEach(x => x.disabled = false);
-      const saludo = 'Hola. Soy Navi. Aquí estoy.';
+      $('#cambiar').hidden = false;
+      const saludo = cambiando ? 'Listo. Ya tengo mi nueva mente.' : 'Hola. Soy Navi. Aquí estoy.';
+      cambiando = false;
       burbuja('navi', saludo);
       alTerminarDeHablar = () => { if (modoConv) escuchar(); else ponEstado(null, 'Toca a Navi para hablar'); };
       decir(saludo);
@@ -335,6 +352,50 @@ $('#despertar').onclick = () => {
   N.descargar(document.querySelector('input[name=mente]:checked').value);
 };
 $('#archivo').onclick = () => { $('#progreso').textContent = 'Elige el archivo .gguf…'; N.elegirArchivo(); };
+
+// ---------- Cambiar de mente ----------
+let cambiando = false;
+const NOMBRES = { ligera: 'Navi ligera', completa: 'Navi completa', ultra: 'Navi ultra' };
+function leerEstado() { try { return JSON.parse(N.estado()); } catch { return {}; } }
+function avisoRam() {
+  const st = leerEstado(), el = $('#avisoRam');
+  const sel = document.querySelector('input[name=mente]:checked').value;
+  const falta = st.ramGB && ((sel === 'ultra' && st.ramGB < 8) || (sel === 'completa' && st.ramGB < 6));
+  el.hidden = !falta;
+  if (falta) el.textContent = `Tu celular tiene unos ${st.ramGB} GB de RAM. Esta mente puede ir lenta o no abrir.`;
+}
+document.querySelectorAll('input[name=mente]').forEach(r => r.onchange = avisoRam);
+function marcarDescargadas(st) {
+  document.querySelectorAll('input[name=mente]').forEach(r => {
+    const span = r.parentElement.querySelector('span');
+    span.querySelector('.ya')?.remove();
+    if ((st.descargadas || []).includes(r.value)) span.insertAdjacentHTML('beforeend', ' <b class="ya">· ya descargada</b>');
+    if (st.actual === r.value) r.checked = true;
+  });
+}
+$('#cambiar').onclick = () => {
+  if (ocupada) N.parar();
+  if (escuchando) N.dejarDeEscuchar();
+  N.callar();
+  const st = leerEstado();
+  marcarDescargadas(st);
+  avisoRam();
+  cambiando = true;
+  $('#tituloInicio').textContent = 'Cambiar la mente de Navi';
+  $('#textoInicio').textContent = st.actual && NOMBRES[st.actual] ? `Ahora usa ${NOMBRES[st.actual]}. Las mentes nuevas se descargan una sola vez.` : 'Las mentes nuevas se descargan una sola vez.';
+  $('#opcionesMente').hidden = false;
+  $('#despertar').disabled = false;
+  $('#despertar').textContent = 'Usar esta mente';
+  $('#cancelar').hidden = false;
+  $('#barra div').style.width = '0';
+  $('#progreso').textContent = '';
+  $('#inicio').hidden = false;
+};
+$('#cancelar').onclick = () => {
+  cambiando = false;
+  $('#inicio').hidden = true;
+  if (!lista && leerEstado().guardada) { $('#inicio').hidden = false; $('#tituloInicio').textContent = 'Navi está despertando…'; N.despertarGuardada(); }
+};
 
 function reintentarEscucha() {
   if (++silencios <= 3) { ponEstado('escucha', 'Te sigo escuchando…'); setTimeout(() => { if (modoConv && !ocupada && !escuchando) escuchar(); }, 250); }

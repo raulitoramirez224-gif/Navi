@@ -22,12 +22,14 @@ import requests
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODELO = "qwen3.5:2b"
+MODELO_ULTRA = "qwen3.5:4b"  # Navi ultra: más avanzada, para PC potentes
 FRECUENCIA = 16000  # Hz, lo que espera Whisper
 
 PERSONALIDAD = (
-    "Eres Navi, una asistente de voz amable, curiosa y útil. "
-    "Respondes siempre en español, con frases cortas y naturales, "
-    "porque lo que digas se leerá en voz alta. "
+    "Eres Navi, un hada tranquila y reservada. "
+    "Hablas poco y con calma: contestas en una o dos frases cortas, sin exagerar el entusiasmo. "
+    "Eres amable pero discreta y no haces preguntas a menos que de verdad lo necesites. "
+    "Respondes siempre en español, de forma natural, porque lo que digas se leerá en voz alta. "
     "No uses markdown, listas, emojis ni símbolos raros."
 )
 
@@ -180,7 +182,9 @@ class VozMuda:
 # --------------------------------------------------------------------------
 def main():
     p = argparse.ArgumentParser(description="Navi, asistente de voz con Qwen 3.5 2B")
-    p.add_argument("--modelo", default=MODELO, help="modelo de Ollama (por defecto qwen3.5:2b)")
+    p.add_argument("--modelo", default=None, help="modelo de Ollama (por defecto qwen3.5:2b)")
+    p.add_argument("--ultra", action="store_true",
+                   help=f"Navi ultra: usa {MODELO_ULTRA}, más avanzada (necesita unos 8 GB de RAM)")
     p.add_argument("--whisper", default="small",
                    help="tamaño de Whisper: tiny, base, small, medium, large-v3")
     p.add_argument("--texto", action="store_true", help="escribir en lugar de hablar")
@@ -188,7 +192,7 @@ def main():
     p.add_argument("--velocidad", type=int, default=175, help="velocidad de la voz")
     args = p.parse_args()
 
-    mente = Mente(args.modelo)
+    mente = Mente(args.modelo or (MODELO_ULTRA if args.ultra else MODELO))
     mente.comprobar()
     voz = VozMuda() if args.sin_voz else Voz(args.velocidad)
     oido = None if args.texto else Oido(args.whisper)
@@ -196,7 +200,7 @@ def main():
         print("Calibrando micrófono, guarda silencio un segundo...")
         oido.calibrar()
 
-    saludo = "Hola, soy Navi. ¿En qué te ayudo?"
+    saludo = "Hola. Soy Navi."
     print(f"\nNavi: {saludo}")
     voz.decir(saludo)
 

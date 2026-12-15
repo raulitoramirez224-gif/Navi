@@ -15,6 +15,7 @@ Todo funciona en tu ordenador, sin conexión.
    ```bash
    ollama pull qwen3.5:2b
    ```
+   Para **Navi ultra** (más avanzada, PC con 8 GB de RAM o más): `ollama pull qwen3.5:4b`
 2. Instala las dependencias de Python (3.9 o superior):
    ```bash
    cd navi   # la carpeta del repositorio
@@ -28,6 +29,7 @@ Todo funciona en tu ordenador, sin conexión.
 ```bash
 python navi.py              # habla con Navi por el micrófono
 python navi.py --texto      # escribe en lugar de hablar
+python navi.py --ultra      # Navi ultra (Qwen 3.5 4B)
 python navi.py --sin-voz    # Navi responde solo en pantalla
 python navi.py --whisper base   # Whisper más ligero (más rápido, menos preciso)
 ```
@@ -73,7 +75,8 @@ Página publicada: https://raulitoramirez224-gif.github.io/Navi/
 | Mente | Qwen 3.5 (GGUF) con [llama.cpp](https://github.com/ggml-org/llama.cpp), en el propio celular |
 | Hada | Interfaz guardada dentro de la app |
 
-La primera vez descarga la mente (Qwen 3.5 0.8B o 2B) y la descarga se reanuda si se corta.
+La primera vez descarga la mente: ligera (Qwen 3.5 0.8B), completa (2B) o **ultra** (4B, para
+celulares de gama alta con 8 GB de RAM o más). Con el engrane de arriba puedes cambiar de mente cuando quieras, y la descarga se reanuda si se corta.
 También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
 
 **Modo conversación:** toca el botón *Modo conversación* y platica sin tocar la pantalla:

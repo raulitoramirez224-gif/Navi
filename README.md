@@ -1,4 +1,4 @@
-# Navi 🧚 — asistente de voz con Qwen 3.5 2B
+# Navi  — asistente de voz con Qwen 3.5 2B
 
 Navi escucha por el micrófono, piensa con **Qwen 3.5 2B** y responde en voz alta.
 Todo funciona en tu ordenador, sin conexión.

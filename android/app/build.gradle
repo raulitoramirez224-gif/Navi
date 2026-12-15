@@ -38,8 +38,26 @@ android {
             version '3.31.6'
         }
     }
+    // Firma propia (opcional), sin guardar la llave en el repositorio:
+    // gradle assembleRelease -PnaviKeystore=/ruta/navi-firma.jks -PnaviPass=CONTRASENA
+    signingConfigs {
+        navi {
+            if (project.hasProperty('naviKeystore')) {
+                storeFile file(project.property('naviKeystore'))
+                storePassword project.property('naviPass')
+                keyAlias 'navi'
+                keyPassword project.property('naviPass')
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
     buildTypes {
-        release { minifyEnabled false; signingConfig signingConfigs.debug }
+        release {
+            minifyEnabled false
+            signingConfig project.hasProperty('naviKeystore') ? signingConfigs.navi : signingConfigs.debug
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

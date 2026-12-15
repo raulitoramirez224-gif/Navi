@@ -82,6 +82,9 @@ hasta que la toques. Tocar a Navi mientras piensa o habla la detiene.
 
 Descarga directa: https://raulitoramirez224-gif.github.io/Navi/Navi.apk
 
+El APK está firmado con la llave propia de Navi (firmas v1, v2 y v3), que funciona en Android 9 a 15,
+incluido Android 14. La llave no está en este repositorio.
+
 Requisitos: Android 9 o superior, procesador de 64 bits (arm64).
 
 ### Compilar la app
@@ -92,4 +95,5 @@ gradle assembleRelease            # descarga llama.cpp automáticamente
 # o con una copia local:
 gradle assembleRelease -PllamaSrc=/ruta/a/llama.cpp
 ```
+Para firmar con la llave de Navi, agrega `-PnaviKeystore=/ruta/navi-firma.jks -PnaviPass=CONTRASEÑA`.
 Necesita el SDK de Android (`ANDROID_HOME`) con el NDK 29.0.14206865 y CMake 3.31.6.

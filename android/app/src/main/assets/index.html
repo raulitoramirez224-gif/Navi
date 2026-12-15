@@ -81,7 +81,8 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 <header>
   <h1>Navi</h1>
   <div id="opciones">
-    <button id="modo" aria-pressed="false">Modo conversación</button>
+    <button id="modo" aria-pressed="false">Conversación</button>
+    <button id="libres" aria-pressed="false" title="Háblale aunque la pantalla esté apagada">Manos libres</button>
     <button id="cambiar" aria-label="Cambiar la mente de Navi" title="Cambiar la mente de Navi" hidden>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
@@ -146,6 +147,13 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 <style>
 #modo{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--mint);background:transparent;color:var(--mint);font-size:15px;font-weight:500;cursor:pointer}
 #modo[aria-pressed=true]{background:var(--mint);color:#1a0f2e}
+#libres{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #7fd4ff;background:transparent;color:#7fd4ff;font-size:15px;font-weight:500;cursor:pointer}
+#libres[aria-pressed=true]{background:#7fd4ff;color:#1a0f2e}
+#modo,#libres{padding:0 12px;font-size:14px;white-space:nowrap}
+header{gap:8px;padding:12px 14px 0}
+h1{font-size:28px}
+#opciones{gap:6px}
+#libres[aria-pressed=true]::before,
 #modo[aria-pressed=true]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a0f2e;margin-right:8px;animation:latido 1s infinite}
 #opciones{display:flex;gap:8px;align-items:center}
 #cambiar{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--soft);cursor:pointer}
@@ -174,6 +182,31 @@ let ocupada = false, escuchando = false, respuesta = null;
 let modoConv = false, silencios = 0, sincronizado = false, lista = false;
 try { modoConv = localStorage.getItem('navi-conversacion') === '1'; } catch {}
 let pendientesVoz = 0, alTerminarDeHablar = null;
+let manosLibres = false, esperandoOrden = false;
+// Palabra para despertarla, con las formas en que el reconocedor suele escribir "Navi".
+const DESPIERTA = /(?:^|[\s,¡¿])(?:oye\s+|hey\s+)?(navi|navy|nabi|naví|naby)(?=$|[\s,.:;!?¡¿])/i;
+function reposo() { return manosLibres ? 'Di “Navi” o presiona el botón de tus audífonos' : 'Toca a Navi para hablar'; }
+// Qué hacer cuando Navi termina de hablar.
+function siguientePaso() {
+  if (manosLibres) escucharFondo();
+  else if (modoConv) escuchar();
+  else ponEstado(null, reposo());
+}
+function escucharFondo(espera = 0) {
+  setTimeout(() => { if (manosLibres && lista && !ocupada && !escuchando && pendientesVoz === 0) escuchar(); }, espera);
+}
+// Respuestas al instante, sin pasar por la mente.
+function respuestaLocal(t) {
+  const ahora = new Date();
+  if (/\b(qu[ée] hora|la hora)\b/i.test(t)) {
+    const h = ahora.getHours(), m = ahora.getMinutes(), h12 = h % 12 || 12;
+    const parte = h < 12 ? 'de la mañana' : h < 19 ? 'de la tarde' : 'de la noche';
+    return `${h12 === 1 ? 'Es la una' : 'Son las ' + h12}${m ? ' y ' + m : ' en punto'} ${parte}.`;
+  }
+  if (/\b(qu[ée] (d[íi]a|fecha)|la fecha)\b/i.test(t))
+    return 'Hoy es ' + ahora.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+  return null;
+}
 
 function ponEstado(clase, txt) {
   hada.classList.remove('escucha', 'piensa', 'habla');
@@ -202,7 +235,7 @@ function vozTermino() {
   if (--pendientesVoz <= 0) {
     pendientesVoz = 0;
     if (!ocupada && alTerminarDeHablar) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
-    else if (!ocupada && !escuchando) ponEstado(null, 'Toca a Navi para hablar');
+    else if (!ocupada && !escuchando) ponEstado(null, reposo());
   }
 }
 
@@ -232,10 +265,8 @@ function actualizarRespuesta(final) {
     ocupada = false;
     respuesta = null;
     mic.classList.remove('activo');
-    alTerminarDeHablar = () => {
-      if (modoConv) escuchar();
-      else ponEstado(null, 'Toca a Navi para hablar');
-    };
+    if (manosLibres) esperandoOrden = true; // puedes seguir la charla sin volver a decir "Navi"
+    alTerminarDeHablar = siguientePaso;
     if (pendientesVoz === 0) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
   }
 }
@@ -245,7 +276,16 @@ function preguntar(txt) {
   if (!txt || ocupada) return;
   if (/^(adiós|adios|hasta luego|duérmete|duermete)[.!¡ ]*$/i.test(txt)) {
     burbuja('yo', txt); burbuja('navi', 'Hasta luego.'); decir('Hasta luego.');
+    if (manosLibres) N.manosLibres(false);
     alTerminarDeHablar = () => ponEstado(null, 'Toca a Navi para hablar');
+    return;
+  }
+  const local = respuestaLocal(txt);
+  if (local) {
+    burbuja('yo', txt); burbuja('navi', local);
+    if (manosLibres) esperandoOrden = true;
+    alTerminarDeHablar = siguientePaso;
+    decir(local);
     return;
   }
   burbuja('yo', txt);
@@ -269,7 +309,8 @@ function escuchar() {
   pendientesVoz = 0;
   escuchando = true;
   mic.classList.add('activo');
-  ponEstado('escucha', 'Te escucho…');
+  if (manosLibres && !esperandoOrden) ponEstado(null, 'Di “Navi”…');
+  else ponEstado('escucha', 'Te escucho…');
   N.escuchar();
 }
 function finEscucha() { escuchando = false; mic.classList.remove('activo'); }
@@ -301,7 +342,7 @@ window.naviEvento = e => {
       const saludo = cambiando ? 'Listo. Ya tengo mi nueva mente.' : 'Hola. Soy Navi. Aquí estoy.';
       cambiando = false;
       burbuja('navi', saludo);
-      alTerminarDeHablar = () => { if (modoConv) escuchar(); else ponEstado(null, 'Toca a Navi para hablar'); };
+      alTerminarDeHablar = siguientePaso;
       decir(saludo);
       break;
     }
@@ -310,19 +351,45 @@ window.naviEvento = e => {
       $('#despertar').disabled = false;
       $('#progreso').textContent = e.msg;
       break;
-    case 'escuchando': ponEstado('escucha', 'Te escucho…'); break;
+    case 'escuchando':
+      if (manosLibres && !esperandoOrden) ponEstado(null, 'Di “Navi”…');
+      else ponEstado('escucha', 'Te escucho…');
+      break;
     case 'teOigo': estado.textContent = 'Te oigo…'; break;
     case 'parcial': estado.textContent = '“' + e.texto + '”'; break;
     case 'oido':
       finEscucha();
+      if (manosLibres) { oidoManosLibres(e.texto || ''); break; }
       if (e.texto) { silencios = 0; preguntar(e.texto); }
       else if (modoConv) reintentarEscucha();
       else ponEstado(null, 'Toca a Navi para hablar');
       break;
     case 'oidoError':
       finEscucha();
+      if (manosLibres) {
+        esperandoOrden = false;
+        if (e.msg) ponEstado(null, e.msg); else ponEstado(null, reposo());
+        escucharFondo(e.silencio ? 150 : 1500);
+        break;
+      }
       if (modoConv && e.silencio) reintentarEscucha();
       else ponEstado(null, e.msg || (e.silencio ? 'No te oí. Toca a Navi para hablar' : 'Toca a Navi para hablar'));
+      break;
+    case 'manosLibres':
+      manosLibres = !!e.activo;
+      esperandoOrden = false;
+      pintarLibres();
+      if (e.msg) ponEstado(null, e.msg);
+      if (manosLibres) { ponEstado(null, reposo()); escucharFondo(); }
+      else { if (escuchando) N.dejarDeEscuchar(); if (!ocupada) ponEstado(null, 'Toca a Navi para hablar'); }
+      break;
+    case 'boton':
+      // Botón de los audífonos: calla a Navi o la pone a escuchar tu orden.
+      if (ocupada) { N.parar(); break; }
+      if (pendientesVoz > 0) { alTerminarDeHablar = null; N.callar(); pendientesVoz = 0; }
+      esperandoOrden = true;
+      if (escuchando) ponEstado('escucha', 'Te escucho…');
+      else escuchar();
       break;
     case 'hablaInicio': ponEstado('habla', 'Navi está hablando…'); break;
     case 'hablaFin': vozTermino(); break;
@@ -397,6 +464,26 @@ $('#cancelar').onclick = () => {
   if (!lista && leerEstado().guardada) { $('#inicio').hidden = false; $('#tituloInicio').textContent = 'Navi está despertando…'; N.despertarGuardada(); }
 };
 
+function oidoManosLibres(t) {
+  t = t.trim();
+  if (!t) { esperandoOrden = false; ponEstado(null, reposo()); escucharFondo(150); return; }
+  if (esperandoOrden) { esperandoOrden = false; silencios = 0; preguntar(t); return; }
+  const m = t.match(DESPIERTA);
+  if (!m) { escucharFondo(150); return; } // no le hablaban a Navi
+  const orden = t.slice(m.index + m[0].length).replace(/^[\s,.:;!?¡¿]+/, '');
+  if (orden) { preguntar(orden); return; }
+  esperandoOrden = true;
+  burbuja('navi', 'Dime.');
+  alTerminarDeHablar = siguientePaso;
+  decir('Dime.');
+}
+function pintarLibres() { $('#libres').setAttribute('aria-pressed', String(manosLibres)); }
+$('#libres').onclick = () => {
+  if (!lista) return;
+  N.manosLibres(!manosLibres);
+};
+try { manosLibres = N.manosLibresActivo(); pintarLibres(); } catch {}
+
 function reintentarEscucha() {
   if (++silencios <= 3) { ponEstado('escucha', 'Te sigo escuchando…'); setTimeout(() => { if (modoConv && !ocupada && !escuchando) escuchar(); }, 250); }
   else { silencios = 0; ponEstado(null, 'Sigo aquí. Toca a Navi para seguir platicando'); }
@@ -415,7 +502,11 @@ $('#modo').onclick = () => {
 };
 
 hada.onclick = () => { if (!mic.disabled) mic.onclick(); };
-mic.onclick = () => { if (ocupada) { N.parar(); return; } escuchar(); };
+mic.onclick = () => {
+  if (manosLibres) { naviEvento({ tipo: 'boton' }); return; }
+  if (ocupada) { N.parar(); return; }
+  escuchar();
+};
 enviarBtn.onclick = () => { preguntar(texto.value); texto.value = ''; };
 texto.onkeydown = e => { if (e.key === 'Enter') enviarBtn.onclick(); };
 

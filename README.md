@@ -79,6 +79,12 @@ La primera vez descarga la mente: ligera (Qwen 3.5 0.8B), completa (2B) o **ultr
 celulares de gama alta con 8 GB de RAM o más). Con el engrane de arriba puedes cambiar de mente cuando quieras, y la descarga se reanuda si se corta.
 También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
 
+**Manos libres (como Jarvis):** toca *Manos libres* y Navi sigue escuchando aunque apagues la
+pantalla o uses otras apps (verás una notificación "Navi te escucha"). Di "Navi" y tu pregunta,
+por ejemplo "Navi, ¿qué hora es?". Si solo dices "Navi", contesta "Dime" y espera. Después de
+responder puedes seguir la charla sin repetir su nombre. Con audífonos con micrófono, el botón del
+cable la pone a escucharte o la calla. Mientras habla, la música baja. "Duérmete" apaga el modo.
+
 **Modo conversación:** toca el botón *Modo conversación* y platica sin tocar la pantalla:
 tú hablas, Navi contesta y vuelve a escucharte. Si no oye nada tres veces seguidas, se pausa
 hasta que la toques. Tocar a Navi mientras piensa o habla la detiene.

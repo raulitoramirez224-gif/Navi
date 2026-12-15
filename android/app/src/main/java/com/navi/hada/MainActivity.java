@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
@@ -74,6 +77,12 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsListo = false;
     private SpeechRecognizer oido;
+    private volatile boolean enSegundoPlano = false;
+    private AudioManager audio;
+    private AudioFocusRequest foco;
+    private int frasesPendientes = 0;
+    private final Object candadoVoz = new Object();
+    private static final int PEDIR_MANOS_LIBRES = 4;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -89,12 +98,28 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebChromeClient(new WebChromeClient());
+        // Que el hada siga pensando aunque la app quede detrás de otras (modo manos libres).
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.addJavascriptInterface(new Puente(), "NaviNativo");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
 
+        audio = getSystemService(AudioManager.class);
+        AudioAttributes atributosVoz = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+        // Mientras Navi habla, la música de otras apps baja el volumen.
+        foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(atributosVoz).build();
+
+        NaviServicio.aviso = new NaviServicio.Aviso() {
+            @Override public void boton() { evento("boton", null); }
+            @Override public void detenido() { evento("manosLibres", obj("activo", false)); }
+        };
+
         tts = new TextToSpeech(this, estado -> {
             if (estado != TextToSpeech.SUCCESS) return;
+            tts.setAudioAttributes(atributosVoz);
             Locale[] idiomas = {new Locale("es", "MX"), new Locale("es", "US"), new Locale("es", "ES"), new Locale("es")};
             for (Locale l : idiomas) {
                 int r = tts.setLanguage(l);
@@ -104,9 +129,9 @@ public class MainActivity extends Activity {
             tts.setSpeechRate(0.95f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { evento("hablaInicio", null); }
-                @Override public void onDone(String id) { evento("hablaFin", null); }
-                @Override public void onError(String id) { evento("hablaFin", null); }
-                @Override public void onStop(String id, boolean interrumpido) { evento("hablaFin", null); }
+                @Override public void onDone(String id) { fraseTermino(); evento("hablaFin", null); }
+                @Override public void onError(String id) { fraseTermino(); evento("hablaFin", null); }
+                @Override public void onStop(String id, boolean interrumpido) { fraseTermino(); evento("hablaFin", null); }
             });
             ttsListo = true;
         });
@@ -118,6 +143,35 @@ public class MainActivity extends Activity {
             Motor.iniciar(getApplicationInfo().nativeLibraryDir);
         });
     }
+
+    private void fraseTermino() {
+        synchronized (candadoVoz) {
+            if (frasesPendientes > 0) frasesPendientes--;
+            if (frasesPendientes == 0) audio.abandonAudioFocusRequest(foco);
+        }
+    }
+
+    // ---------------------------------------------------------------- manos libres
+    private void manosLibres(boolean si) {
+        if (!si) { NaviServicio.detener(this); return; }
+        java.util.List<String> faltan = new java.util.ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            faltan.add(Manifest.permission.RECORD_AUDIO);
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            faltan.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!faltan.isEmpty()) { requestPermissions(faltan.toArray(new String[0]), PEDIR_MANOS_LIBRES); return; }
+        try {
+            NaviServicio.iniciar(this);
+            evento("manosLibres", obj("activo", true));
+        } catch (Exception e) {
+            evento("manosLibres", obj("activo", false, "msg", "Android no dejó activar el modo manos libres."));
+        }
+    }
+
+    @Override protected void onStart() { super.onStart(); enSegundoPlano = false; }
+    @Override protected void onStop() { super.onStop(); enSegundoPlano = true; }
+    @Override public void onBackPressed() { moveTaskToBack(true); } // atrás no cierra a Navi
 
     // ---------------------------------------------------------------- eventos hacia el hada
     private void evento(String tipo, JSONObject datos) {
@@ -296,6 +350,12 @@ public class MainActivity extends Activity {
     }
 
     private void abrirVentanaVoz() {
+        if (enSegundoPlano) {
+            // Android no deja abrir ventanas desde segundo plano: se reintenta con el reconocedor.
+            usarVentana = false;
+            evento("oidoError", obj("silencio", false, "codigo", -2, "msg", ""));
+            return;
+        }
         Intent i = intentoVoz();
         i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Háblale a Navi");
         try {
@@ -379,6 +439,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] p, int[] r) {
         super.onRequestPermissionsResult(req, p, r);
+        if (req == PEDIR_MANOS_LIBRES) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) manosLibres(true);
+            else evento("manosLibres", obj("activo", false, "msg", "Necesito permiso para usar el micrófono."));
+            return;
+        }
         if (req != PEDIR_MIC) return;
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) escuchar();
         else evento("oidoError", obj("msg", "Necesito permiso para usar el micrófono."));
@@ -416,9 +481,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void dejarDeEscuchar() { runOnUiThread(() -> { if (oido != null) oido.stopListening(); }); }
         @JavascriptInterface public void decir(String texto) {
             if (!ttsListo) { evento("hablaFin", null); return; }
+            synchronized (candadoVoz) {
+                if (frasesPendientes++ == 0) audio.requestAudioFocus(foco);
+            }
             tts.speak(texto, TextToSpeech.QUEUE_ADD, null, "n" + System.nanoTime());
         }
-        @JavascriptInterface public void callar() { if (tts != null) tts.stop(); }
+        @JavascriptInterface public void callar() {
+            if (tts != null) tts.stop();
+            synchronized (candadoVoz) { frasesPendientes = 0; audio.abandonAudioFocusRequest(foco); }
+        }
+        @JavascriptInterface public void manosLibres(boolean si) { runOnUiThread(() -> MainActivity.this.manosLibres(si)); }
+        @JavascriptInterface public boolean manosLibresActivo() { return NaviServicio.activo; }
         @JavascriptInterface public void preguntar(String prompt, boolean soloNuevo) {
             hiloMente.execute(() -> {
                 Motor.Oyente o = texto -> evento("trozo", obj("t", new String(texto, StandardCharsets.UTF_8)));
@@ -431,6 +504,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        NaviServicio.aviso = null;
+        NaviServicio.detener(this);
         Motor.parar();
         tirarOido();
         if (tts != null) tts.shutdown();

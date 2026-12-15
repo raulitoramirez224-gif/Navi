@@ -61,3 +61,12 @@ Para tenerla como app: en Chrome toca ⋮ → **Agregar a la pantalla principal*
 El hada aparece como icono, y Navi se abre a pantalla completa.
 
 Página publicada: https://raulitoramirez224-gif.github.io/Navi/
+
+## App para Android (APK)
+
+`Navi.apk` instala Navi como app en Android. La app abre la página de Navi
+a pantalla completa usando Chrome, así que funcionan el micrófono, la voz y WebGPU.
+Descarga directa: https://raulitoramirez224-gif.github.io/Navi/Navi.apk
+
+El código de la app está en `android/`. Para compilarla:
+`cd android && gradle assembleRelease` (necesita el SDK de Android en `ANDROID_HOME`).

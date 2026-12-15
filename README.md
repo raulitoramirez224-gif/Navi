@@ -76,6 +76,10 @@ Página publicada: https://raulitoramirez224-gif.github.io/Navi/
 La primera vez descarga la mente (Qwen 3.5 0.8B o 2B) y la descarga se reanuda si se corta.
 También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
 
+**Modo conversación:** toca el botón *Modo conversación* y platica sin tocar la pantalla:
+tú hablas, Navi contesta y vuelve a escucharte. Si no oye nada tres veces seguidas, se pausa
+hasta que la toques. Tocar a Navi mientras piensa o habla la detiene.
+
 Descarga directa: https://raulitoramirez224-gif.github.io/Navi/Navi.apk
 
 Requisitos: Android 9 o superior, procesador de 64 bits (arm64).

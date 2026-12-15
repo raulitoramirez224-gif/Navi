@@ -59,6 +59,44 @@ static size_t utf8_completo(const std::string & s) {
     return s.size();
 }
 
+// Genera tokens desde el estado actual y los manda a oyente.trozo(byte[]).
+static int producir(JNIEnv * env, jobject oyente, int maxTokens) {
+    jclass cls = env->GetObjectClass(oyente);
+    jmethodID trozo = env->GetMethodID(cls, "trozo", "([B)V");
+    const int n_ctx = (int) llama_n_ctx(g_ctx);
+    maxTokens = std::min<int>(maxTokens, n_ctx - (int) g_past.size() - 1);
+
+    llama_sampler * smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
+    llama_sampler_chain_add(smpl, llama_sampler_init_penalties(llama_vocab_n_tokens(g_vocab), 64, 1.05f, 0.0f, 0.0f));
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.9f, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_temp(0.7f));
+    llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+
+    std::string pendiente;
+    int generados = 0;
+    while (generados < maxTokens && !g_stop) {
+        llama_token t = llama_sampler_sample(smpl, g_ctx, -1);
+        if (llama_vocab_is_eog(g_vocab, t)) break;
+        char buf[256];
+        int k = llama_token_to_piece(g_vocab, t, buf, sizeof(buf), 0, false);
+        if (k > 0) pendiente.append(buf, k);
+        size_t listo = utf8_completo(pendiente);
+        if (listo > 0) {
+            jbyteArray arr = env->NewByteArray((jsize) listo);
+            env->SetByteArrayRegion(arr, 0, (jsize) listo, (const jbyte *) pendiente.data());
+            env->CallVoidMethod(oyente, trozo, arr);
+            env->DeleteLocalRef(arr);
+            pendiente.erase(0, listo);
+        }
+        if (!evaluar(&t, 1, (int) g_past.size())) break;
+        g_past.push_back(t);
+        generados++;
+    }
+    llama_sampler_free(smpl);
+    return generados;
+}
+
 extern "C" {
 
 JNIEXPORT void JNICALL
@@ -100,9 +138,6 @@ Java_com_navi_hada_Motor_generar(JNIEnv * env, jclass, jstring jprompt, jint max
     if (!g_ctx) return -1;
     g_stop = false;
 
-    jclass cls = env->GetObjectClass(oyente);
-    jmethodID trozo = env->GetMethodID(cls, "trozo", "([B)V");
-
     const char * cs = env->GetStringUTFChars(jprompt, nullptr);
     std::string prompt(cs);
     env->ReleaseStringUTFChars(jprompt, cs);
@@ -112,8 +147,7 @@ Java_com_navi_hada_Motor_generar(JNIEnv * env, jclass, jstring jprompt, jint max
     llama_tokenize(g_vocab, prompt.c_str(), (int) prompt.size(), toks.data(), n, true, true);
 
     const int n_ctx = (int) llama_n_ctx(g_ctx);
-    if (n + 8 >= n_ctx) return -2;
-    maxTokens = std::min<int>(maxTokens, n_ctx - n - 1);
+    if (n + 64 >= n_ctx) return -2;
 
     // Reutiliza lo que el modelo ya tiene en memoria de la charla anterior.
     size_t comun = 0;
@@ -133,35 +167,32 @@ Java_com_navi_hada_Motor_generar(JNIEnv * env, jclass, jstring jprompt, jint max
     }
     g_past = toks;
 
-    llama_sampler * smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(smpl, llama_sampler_init_penalties(llama_vocab_n_tokens(g_vocab), 64, 1.05f, 0.0f, 0.0f));
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.9f, 1));
-    llama_sampler_chain_add(smpl, llama_sampler_init_temp(0.7f));
-    llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    return producir(env, oyente, maxTokens);
+}
 
-    std::string pendiente;
-    int generados = 0;
-    while (generados < maxTokens && !g_stop) {
-        llama_token t = llama_sampler_sample(smpl, g_ctx, -1);
-        if (llama_vocab_is_eog(g_vocab, t)) break;
-        char buf[256];
-        int k = llama_token_to_piece(g_vocab, t, buf, sizeof(buf), 0, false);
-        if (k > 0) pendiente.append(buf, k);
-        size_t listo = utf8_completo(pendiente);
-        if (listo > 0) {
-            jbyteArray arr = env->NewByteArray((jsize) listo);
-            env->SetByteArrayRegion(arr, 0, (jsize) listo, (const jbyte *) pendiente.data());
-            env->CallVoidMethod(oyente, trozo, arr);
-            env->DeleteLocalRef(arr);
-            pendiente.erase(0, listo);
-        }
-        if (!evaluar(&t, 1, (int) g_past.size())) break;
-        g_past.push_back(t);
-        generados++;
+
+// Continúa la charla: solo evalúa el texto nuevo (fin de la respuesta anterior + mensaje del usuario).
+JNIEXPORT jint JNICALL
+Java_com_navi_hada_Motor_continuar(JNIEnv * env, jclass, jstring jdelta, jint maxTokens, jobject oyente) {
+    std::lock_guard<std::mutex> lk(g_mx);
+    if (!g_ctx || g_past.empty()) return -4;
+    g_stop = false;
+    const char * cs = env->GetStringUTFChars(jdelta, nullptr);
+    std::string delta(cs);
+    env->ReleaseStringUTFChars(jdelta, cs);
+
+    int n = -llama_tokenize(g_vocab, delta.c_str(), (int) delta.size(), nullptr, 0, false, true);
+    std::vector<llama_token> toks(n);
+    llama_tokenize(g_vocab, delta.c_str(), (int) delta.size(), toks.data(), n, false, true);
+    if ((int) g_past.size() + n + 64 >= (int) llama_n_ctx(g_ctx)) return -2;  // no cabe: hay que resumir
+
+    if (!evaluar(toks.data(), n, (int) g_past.size())) {
+        llama_memory_clear(llama_get_memory(g_ctx), true);
+        g_past.clear();
+        return g_stop ? -4 : -3;
     }
-    llama_sampler_free(smpl);
-    return generados;
+    g_past.insert(g_past.end(), toks.begin(), toks.end());
+    return producir(env, oyente, maxTokens);
 }
 
 JNIEXPORT void JNICALL

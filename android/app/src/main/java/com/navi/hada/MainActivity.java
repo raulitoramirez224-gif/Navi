@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Process;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -100,7 +101,12 @@ public class MainActivity extends Activity {
             ttsListo = true;
         });
 
-        hiloMente.execute(() -> Motor.iniciar(getApplicationInfo().nativeLibraryDir));
+        hiloMente.execute(() -> {
+            // La mente piensa con menos prioridad que la pantalla, para que el hada no se trabe.
+            // Los hilos de cálculo de llama.cpp se crean desde aquí y heredan esta prioridad.
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+            Motor.iniciar(getApplicationInfo().nativeLibraryDir);
+        });
     }
 
     // ---------------------------------------------------------------- eventos hacia el hada
@@ -123,7 +129,8 @@ public class MainActivity extends Activity {
     private void cargarMente(File f) {
         hiloMente.execute(() -> {
             evento("cargando", null);
-            int hilos = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
+            int nucleos = Runtime.getRuntime().availableProcessors();
+            int hilos = nucleos >= 8 ? 4 : Math.max(2, nucleos / 2);
             mente_lista = Motor.cargar(f.getAbsolutePath(), 4096, hilos);
             if (mente_lista) {
                 prefs.edit().putString("modelo", f.getAbsolutePath()).apply();
@@ -316,10 +323,10 @@ public class MainActivity extends Activity {
             tts.speak(texto, TextToSpeech.QUEUE_ADD, null, "n" + System.nanoTime());
         }
         @JavascriptInterface public void callar() { if (tts != null) tts.stop(); }
-        @JavascriptInterface public void preguntar(String prompt) {
+        @JavascriptInterface public void preguntar(String prompt, boolean soloNuevo) {
             hiloMente.execute(() -> {
-                int r = Motor.generar(prompt, 300, texto ->
-                    evento("trozo", obj("t", new String(texto, StandardCharsets.UTF_8))));
+                Motor.Oyente o = texto -> evento("trozo", obj("t", new String(texto, StandardCharsets.UTF_8)));
+                int r = soloNuevo ? Motor.continuar(prompt, 250, o) : Motor.generar(prompt, 250, o);
                 evento("fin", r < 0 ? obj("error", r) : null);
             });
         }

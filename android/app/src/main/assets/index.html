@@ -18,7 +18,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:600;letter-spacing:.5px}
 #modelo{font-size:13px;color:var(--soft)}
 #cielo{position:fixed;inset:0;pointer-events:none;z-index:0}
-.luz{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff6b0;box-shadow:0 0 8px 2px #fff6b0aa;animation:flota 6s ease-in-out infinite alternate}
+.luz{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff6b0;opacity:.8;will-change:transform,opacity;animation:flota 6s ease-in-out infinite alternate}
 @keyframes flota{to{transform:translate(18px,-26px);opacity:.25}}
 main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 #escena{flex:0 0 auto;height:min(42vh,340px);width:100%;display:grid;place-items:center}
@@ -28,14 +28,13 @@ main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align
 .ala.izq{transform-origin:right center}.ala.der{transform-origin:left center}
 @keyframes aleteo{to{transform:scaleX(.55)}}
 #halo{transform-origin:100px 100px;transition:opacity .4s}
-#hada{cursor:pointer;transition:filter .4s}
-#hada.habla{animation:vueloHabla 1.1s ease-in-out infinite,brilloAzul .7s ease-in-out infinite alternate}
+#hada{cursor:pointer;will-change:transform}
+#hada.habla{animation:vueloHabla 1.1s ease-in-out infinite}
 .habla #halo{fill:url(#gHaloAzul);animation:latido .7s ease-in-out infinite}
 .habla #cuerpo{fill:url(#gCuerpoAzul)}
 .habla .ala path:first-child{fill:url(#gAlaAzul)}
 .habla .ala{animation-duration:.14s}
 @keyframes vueloHabla{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(14px,-16px) rotate(6deg)}50%{transform:translate(0,-6px) rotate(0)}75%{transform:translate(-14px,-16px) rotate(-6deg)}}
-@keyframes brilloAzul{from{filter:drop-shadow(0 0 10px #3a8bffaa)}to{filter:drop-shadow(0 0 34px #5cc8ff) brightness(1.15)}}
 .escucha #halo{animation:latido 1s ease-in-out infinite}
 @keyframes latido{50%{transform:scale(1.25);opacity:.6}}
 #chispas{transform-origin:100px 100px;opacity:0;transition:opacity .3s}
@@ -43,7 +42,7 @@ main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align
 @keyframes gira{to{transform:rotate(360deg)}}
 .escucha .ala{animation-duration:.18s}
 #estado{margin:2px 0 8px;color:var(--mint);font-weight:500;min-height:1.5em;text-align:center;padding:0 16px}
-#chat{flex:1;width:100%;max-width:640px;overflow-y:auto;padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+#chat{flex:1;width:100%;max-width:640px;overflow-y:auto;padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;}
 .msg{max-width:85%;padding:10px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.yo{align-self:flex-end;background:rgba(255,143,192,.18);border-color:rgba(255,143,192,.35);border-bottom-right-radius:6px}
 .msg.navi{align-self:flex-start;border-bottom-left-radius:6px}
@@ -58,7 +57,7 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 #opciones{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft)}
 #opciones label{display:flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
 #opciones input{width:20px;height:20px;accent-color:var(--mint)}
-#inicio{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(18,9,34,.72);backdrop-filter:blur(6px)}
+#inicio{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(18,9,34,.72);background:rgba(18,9,34,.9)}
 #inicio[hidden]{display:none}
 .tarjeta{width:100%;max-width:440px;background:#25143f;border:1px solid var(--line);border-radius:24px;padding:22px}
 .tarjeta h2{margin:0 0 6px;font-size:28px;line-height:1.1;font-weight:600}
@@ -82,7 +81,7 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 <header>
   <h1>Navi</h1>
   <div id="opciones">
-    <label><input type="checkbox" id="continuo" checked> Conversación continua</label>
+    <button id="modo" aria-pressed="false">Modo conversación</button>
   </div>
 </header>
 
@@ -139,6 +138,9 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 </div>
 
 <style>
+#modo{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--mint);background:transparent;color:var(--mint);font-size:15px;font-weight:500;cursor:pointer}
+#modo[aria-pressed=true]{background:var(--mint);color:#1a0f2e}
+#modo[aria-pressed=true]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a0f2e;margin-right:8px;animation:latido 1s infinite}
 .sec{width:100%;min-height:48px;margin-top:10px;border-radius:24px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:15px;color:var(--soft)}
 </style>
 <script>
@@ -147,7 +149,7 @@ const $ = s => document.querySelector(s);
 const N = window.NaviNativo;
 const hada = $('#hada'), estado = $('#estado'), chat = $('#chat'), mic = $('#mic'), texto = $('#texto'), enviarBtn = $('#enviar');
 
-$('#cielo').innerHTML = Array.from({length: 22}, () =>
+$('#cielo').innerHTML = Array.from({length: 12}, () =>
   `<i class="luz" style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*5}s"></i>`).join('');
 
 const PERSONALIDAD = 'Eres Navi, un hada pequeña, alegre y curiosa que vive en el celular de tu amigo. ' +
@@ -155,6 +157,8 @@ const PERSONALIDAD = 'Eres Navi, un hada pequeña, alegre y curiosa que vive en 
   'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad.';
 let historial = [];
 let ocupada = false, escuchando = false, respuesta = null;
+let modoConv = false, silencios = 0, sincronizado = false, lista = false;
+try { modoConv = localStorage.getItem('navi-conversacion') === '1'; } catch {}
 let pendientesVoz = 0, alTerminarDeHablar = null;
 
 function ponEstado(clase, txt) {
@@ -210,12 +214,12 @@ function actualizarRespuesta(final) {
   if (m > 0) { decir(resto.slice(0, m)); r.dicho += m; }
   if (final) {
     historial.push({ role: 'assistant', content: r.crudo });
-    historial = historial.slice(-12);
+    historial = historial.slice(-20);
     ocupada = false;
     respuesta = null;
     mic.classList.remove('activo');
     alTerminarDeHablar = () => {
-      if ($('#continuo').checked) escuchar();
+      if (modoConv) escuchar();
       else ponEstado(null, 'Toca a Navi para hablar');
     };
     if (pendientesVoz === 0) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
@@ -235,11 +239,18 @@ function preguntar(txt) {
   ocupada = true;
   ponEstado('piensa', 'Navi está pensando…');
   respuesta = { crudo: '', dicho: 0, el: burbuja('navi', '…') };
-  N.preguntar(armarPrompt());
+  if (sincronizado) {
+    // Navi ya recuerda la charla: solo le mandamos lo nuevo (mucho más rápido).
+    N.preguntar(`<|im_end|>\n<|im_start|>user\n${txt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n`, true);
+  } else {
+    historial = historial.slice(-10);
+    N.preguntar(armarPrompt(), false);
+  }
 }
 
 function escuchar() {
   if (escuchando) { N.dejarDeEscuchar(); return; }
+  alTerminarDeHablar = null;
   N.callar();
   pendientesVoz = 0;
   escuchando = true;
@@ -265,10 +276,13 @@ window.naviEvento = e => {
       $('#progreso').textContent = 'Navi está despertando…';
       break;
     case 'lista': {
+      lista = true;
+      sincronizado = false;
       $('#inicio').hidden = true;
       [mic, texto, enviarBtn].forEach(x => x.disabled = false);
       const saludo = '¡Hola! Soy Navi. Toca el botón y háblame.';
       burbuja('navi', saludo);
+      alTerminarDeHablar = () => { if (modoConv) escuchar(); else ponEstado(null, 'Toca a Navi para hablar'); };
       decir(saludo);
       break;
     }
@@ -281,11 +295,14 @@ window.naviEvento = e => {
     case 'parcial': estado.textContent = '“' + e.texto + '”'; break;
     case 'oido':
       finEscucha();
-      if (e.texto) preguntar(e.texto); else ponEstado(null, 'Toca a Navi para hablar');
+      if (e.texto) { silencios = 0; preguntar(e.texto); }
+      else if (modoConv) reintentarEscucha();
+      else ponEstado(null, 'Toca a Navi para hablar');
       break;
     case 'oidoError':
       finEscucha();
-      ponEstado(null, e.msg || (e.silencio ? 'No te oí. Toca a Navi para hablar' : 'Toca a Navi para hablar'));
+      if (modoConv && e.silencio) reintentarEscucha();
+      else ponEstado(null, e.msg || (e.silencio ? 'No te oí. Toca a Navi para hablar' : 'Toca a Navi para hablar'));
       break;
     case 'hablaInicio': ponEstado('habla', 'Navi está hablando…'); break;
     case 'hablaFin': vozTermino(); break;
@@ -293,11 +310,18 @@ window.naviEvento = e => {
       if (respuesta) { respuesta.crudo += e.t; actualizarRespuesta(false); }
       break;
     case 'fin':
-      if (respuesta) {
-        if (e.error === -2) { historial = historial.slice(-4); respuesta.crudo ||= 'Me perdí un poco, ¿me lo repites?'; }
-        else if (e.error) respuesta.crudo ||= 'Ups, algo falló en mi cabecita. ¿Lo intentamos otra vez?';
-        actualizarRespuesta(true);
+      if (!respuesta) break;
+      if (e.error && !respuesta.crudo && !respuesta.reintento) {
+        // La memoria se llenó o se perdió: empieza de nuevo con lo último de la charla.
+        respuesta.reintento = true;
+        sincronizado = false;
+        historial = historial.slice(-5);
+        N.preguntar(armarPrompt(), false);
+        break;
       }
+      if (e.error) respuesta.crudo ||= 'Ups, algo falló en mi cabecita. ¿Lo intentamos otra vez?';
+      sincronizado = !e.error;
+      actualizarRespuesta(true);
       break;
   }
 };
@@ -308,6 +332,23 @@ $('#despertar').onclick = () => {
   N.descargar(document.querySelector('input[name=mente]:checked').value);
 };
 $('#archivo').onclick = () => { $('#progreso').textContent = 'Elige el archivo .gguf…'; N.elegirArchivo(); };
+
+function reintentarEscucha() {
+  if (++silencios <= 3) { ponEstado('escucha', 'Te sigo escuchando…'); setTimeout(() => { if (modoConv && !ocupada && !escuchando) escuchar(); }, 250); }
+  else { silencios = 0; ponEstado(null, 'Sigo aquí. Toca a Navi para seguir platicando'); }
+}
+function pintarModo() { $('#modo').setAttribute('aria-pressed', String(modoConv)); }
+pintarModo();
+$('#modo').onclick = () => {
+  modoConv = !modoConv;
+  try { localStorage.setItem('navi-conversacion', modoConv ? '1' : '0'); } catch {}
+  pintarModo();
+  silencios = 0;
+  if (!lista) return;
+  if (modoConv && !ocupada && !escuchando) escuchar();
+  if (!modoConv && escuchando) N.dejarDeEscuchar();
+  if (!modoConv && !ocupada) ponEstado(null, 'Toca a Navi para hablar');
+};
 
 hada.onclick = () => { if (!mic.disabled) mic.onclick(); };
 mic.onclick = () => { if (ocupada) { N.parar(); return; } escuchar(); };

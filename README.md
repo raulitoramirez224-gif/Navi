@@ -60,4 +60,4 @@ Navi prueba sola con uno más pequeño.
 Para tenerla como app: en Chrome toca ⋮ → **Agregar a la pantalla principal**.
 El hada aparece como icono, y Navi se abre a pantalla completa.
 
-Página publicada: https://raulitoramirez224-gif.github.io/navi/
+Página publicada: https://raulitoramirez224-gif.github.io/Navi/

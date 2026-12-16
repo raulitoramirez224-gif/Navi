@@ -83,7 +83,7 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
   <div id="opciones">
     <button id="modo" aria-pressed="false">Conversación</button>
     <button id="libres" aria-pressed="false" title="Háblale aunque la pantalla esté apagada">Manos libres</button>
-    <button id="cambiar" aria-label="Cambiar la mente de Navi" title="Cambiar la mente de Navi" hidden>
+    <button id="cambiar" aria-label="Ajustes" title="Ajustes" hidden>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
   </div>
@@ -118,13 +118,65 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
   <div id="chat" aria-live="polite"></div>
 </main>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="gArtCuerpo" cx=".4" cy=".35"><stop offset="0" stop-color="#fffbe9"/><stop offset=".55" stop-color="#ffe29a"/><stop offset="1" stop-color="#ffb35c"/></radialGradient>
+    <linearGradient id="gArtAla" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a8b"/><stop offset=".5" stop-color="#ffc6e0"/><stop offset="1" stop-color="#b9a4ff"/></linearGradient>
+  </defs>
+  <symbol id="iArtista" viewBox="0 0 48 48">
+    <path d="M18 22C12 10 2 10 3 18c1 6 9 8 15 5z" fill="url(#gArtAla)"/>
+    <path d="M30 22c6-12 16-12 15-4-1 6-9 8-15 5z" fill="url(#gArtAla)"/>
+    <path d="M19 28c-6 2-10 8-7 10 3 2 6-3 7-10z" fill="url(#gArtAla)"/>
+    <path d="M29 28c6 2 10 8 7 10-3 2-6-3-7-10z" fill="url(#gArtAla)"/>
+    <circle cx="24" cy="25" r="8" fill="url(#gArtCuerpo)"/>
+    <path d="M14 43c4-3 8-3 10 0s6 3 10 0" fill="none" stroke="#ffcf7a" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
 <footer>
+  <button id="artista" aria-label="Abrir Navi artista" title="Navi artista" disabled><svg width="34" height="34" aria-hidden="true"><use href="#iArtista"/></svg></button>
   <input id="texto" type="text" placeholder="Escríbele a Navi…" autocomplete="off" enterkeyhint="send" disabled>
-  <button id="enviar" disabled>Enviar</button>
+  <button id="enviar" aria-label="Enviar" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.4-7.5a1 1 0 0 0 0-1.8L3.4 3.6a1 1 0 0 0-1.4 1.1L3.9 11l9.1 1-9.1 1-1.9 6.3a1 1 0 0 0 1.4 1.1z"/></svg></button>
   <button id="mic" aria-label="Hablar con Navi" disabled>
     <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>
   </button>
 </footer>
+
+<div id="ajustes" class="hoja" hidden>
+  <div class="hoja-cuerpo" role="dialog" aria-modal="true" aria-labelledby="tAjustes">
+    <div class="hojaCab"><h2 id="tAjustes">Ajustes</h2><button class="cerrar" aria-label="Cerrar">&times;</button></div>
+    <label class="interruptor">
+      <div><b>Solo texto</b><span>Navi te contesta por escrito y no habla. Tú puedes seguir hablándole o escribiéndole.</span></div>
+      <input type="checkbox" id="soloTexto" role="switch">
+    </label>
+    <button id="cambiarMente" class="sec">Cambiar la mente de Navi</button>
+    <p class="nota">Navi piensa dentro de tu celular, sin internet. Navi artista pinta con su propia IA de imágenes (Flux), que trabaja por internet.</p>
+  </div>
+</div>
+
+<div id="estudio" class="hoja" hidden>
+  <div class="hoja-cuerpo" role="dialog" aria-modal="true" aria-labelledby="tEstudio">
+    <div class="hojaCab">
+      <svg class="iArt" width="52" height="52" aria-hidden="true"><use href="#iArtista"/></svg>
+      <div class="hojaTit"><h2 id="tEstudio">Navi artista</h2><p>Un hada pintora con su propia IA de imágenes.</p></div>
+      <button class="cerrar" aria-label="Cerrar">&times;</button>
+    </div>
+    <label class="campo"><span>¿Qué pinto?</span>
+      <textarea id="idea" rows="3" placeholder="Un gato astronauta flotando sobre la luna"></textarea></label>
+    <div class="grupo"><span id="lEstilo">Estilo</span><div class="chips" id="chipsEstilo" role="radiogroup" aria-labelledby="lEstilo"></div></div>
+    <div class="grupo"><span id="lForma">Forma</span><div class="chips" id="chipsForma" role="radiogroup" aria-labelledby="lForma"></div></div>
+    <button id="pintarBtn" class="principal">Pintar</button>
+    <div class="grupo" id="galeria" hidden><span>Tus obras</span><div class="miniaturas"></div></div>
+  </div>
+</div>
+
+<div id="visor" hidden>
+  <img alt="">
+  <div class="visorBarra">
+    <button id="visorCompartir" class="sec">Compartir</button>
+    <button id="visorCerrar" class="sec">Cerrar</button>
+  </div>
+</div>
 
 <div id="inicio">
   <div class="tarjeta">
@@ -147,10 +199,67 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 <style>
 #modo{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--mint);background:transparent;color:var(--mint);font-size:15px;font-weight:500;cursor:pointer}
 #modo[aria-pressed=true]{background:var(--mint);color:#1a0f2e}
-#chat .msg img{display:block;width:100%;max-width:320px;border-radius:14px;margin-top:4px}
-#chat .msg small{display:block;margin-top:6px;font-size:13px;color:var(--soft)}
-#chat .msg.dibujando::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid var(--mint);border-right-color:transparent;border-radius:50%;animation:gira 1s linear infinite}
-@keyframes gira{to{transform:rotate(360deg)}}
+/* burbujas opacas: las luciérnagas ya no se ven a través del texto */
+.msg{background:#2a1a47}.msg.yo{background:#46234f}
+:root{--oro:#ffcf7a;--coral:#ff9a8b}
+footer{gap:8px}
+#artista{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,207,122,.5);background:radial-gradient(circle at 50% 40%,#3d2552,#24143e);display:grid;place-items:center;cursor:pointer}
+#artista:disabled{opacity:.4}
+#enviar{width:48px;padding:0;display:grid;place-items:center}
+/* tarjeta de obra */
+.msg.obra{white-space:normal;width:min(100%,340px);max-width:92%;padding:12px;border-color:rgba(255,207,122,.35)}
+.msg.obra::before{content:none}
+.obraCab{display:flex;gap:8px;align-items:center;color:var(--oro);font-weight:600;font-size:14px;margin-bottom:8px}
+.lienzo{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#2e1c4f;cursor:zoom-in}
+.pintando .lienzo{cursor:default;background:linear-gradient(110deg,#2e1c4f 30%,#54356f 50%,#2e1c4f 70%);background-size:200% 100%;animation:brillo 1.4s linear infinite}
+@keyframes brillo{to{background-position:-200% 0}}
+.lienzo img{display:block;width:100%;height:100%;object-fit:cover;animation:aparece .5s ease-out}
+@keyframes aparece{from{opacity:0;transform:scale(1.03)}}
+.lienzoTxt{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--oro);font-weight:500}
+.pie{margin:8px 2px 0;font-size:14px;color:var(--soft);white-space:normal}
+.acciones{display:flex;gap:8px;margin-top:10px}
+.acciones[hidden]{display:none}
+.acciones button{flex:1;min-height:40px;border-radius:20px;border:1px solid var(--line);background:transparent;font-size:14px;cursor:pointer}
+.obra small[hidden],.acciones button[hidden]{display:none}
+.obra small{display:block;margin-top:8px;font-size:13px;color:var(--soft)}
+/* hojas (ajustes y Navi artista) */
+.hoja{position:fixed;inset:0;z-index:6;display:flex;align-items:flex-end;background:rgba(10,5,20,.72)}
+.hoja[hidden]{display:none}
+.hoja-cuerpo{width:100%;max-width:560px;margin:0 auto;max-height:90dvh;overflow-y:auto;background:#24143e;border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));animation:sube .25s ease-out}
+@keyframes sube{from{transform:translateY(40px);opacity:0}}
+.hojaCab{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.hojaCab h2{margin:0;font-size:26px;font-weight:600;line-height:1.1}
+.hojaTit{flex:1}.hojaTit p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+#tAjustes{flex:1}
+.cerrar{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:26px;line-height:1;cursor:pointer}
+.campo{display:block;margin-bottom:14px}
+.campo span,.grupo>span{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+#idea{width:100%;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:12px 14px;font:inherit;font-size:16px;resize:none}
+#idea:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.grupo{margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{display:block;min-height:40px;padding:8px 14px;border-radius:20px;border:1px solid var(--line);font-size:15px}
+.chip input:checked+span{background:var(--oro);border-color:var(--oro);color:#2a1606;font-weight:600}
+.chip input:focus-visible+span{outline:3px solid var(--oro);outline-offset:2px}
+.principal{width:100%;height:54px;border:0;border-radius:27px;cursor:pointer;font-weight:600;font-size:18px;background:linear-gradient(90deg,var(--oro),var(--coral));color:#2a1606}
+.miniaturas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.miniaturas button{padding:0;border:0;border-radius:12px;overflow:hidden;aspect-ratio:1;background:#2e1c4f;cursor:pointer}
+.miniaturas img{width:100%;height:100%;object-fit:cover;display:block}
+.interruptor{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;cursor:pointer}
+.interruptor div{flex:1}.interruptor b{display:block;font-weight:600}.interruptor span{font-size:14px;color:var(--soft)}
+.interruptor input{flex:none;appearance:none;width:52px;height:30px;border-radius:15px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;transition:background .2s}
+.interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.interruptor input:checked{background:var(--mint)}
+.interruptor input:checked::after{transform:translateX(22px)}
+.interruptor input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.nota{font-size:14px;color:var(--soft);margin:12px 2px 0}
+#visor{position:fixed;inset:0;z-index:7;background:rgba(5,2,12,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#visor[hidden]{display:none}
+#visor img{max-width:100%;max-height:calc(100dvh - 120px);border-radius:16px;object-fit:contain}
+.visorBarra{display:flex;gap:10px;width:100%;max-width:420px;margin-top:14px}
+.visorBarra .sec{margin:0;color:var(--ink)}
 #libres{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #7fd4ff;background:transparent;color:#7fd4ff;font-size:15px;font-weight:500;cursor:pointer}
 #libres[aria-pressed=true]{background:#7fd4ff;color:#1a0f2e}
 #modo,#libres{padding:0 12px;font-size:14px;white-space:nowrap}
@@ -171,7 +280,9 @@ h1{font-size:28px}
 {
 const $ = s => document.querySelector(s);
 const N = window.NaviNativo;
-const hada = $('#hada'), estado = $('#estado'), chat = $('#chat'), mic = $('#mic'), texto = $('#texto'), enviarBtn = $('#enviar');
+const hada = $('#hada'), estado = $('#estado'), chat = $('#chat'), mic = $('#mic'), texto = $('#texto'), enviarBtn = $('#enviar'), artistaBtn = $('#artista');
+const leer = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
 $('#cielo').innerHTML = Array.from({length: 12}, () =>
   `<i class="luz" style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*5}s"></i>`).join('');
@@ -181,13 +292,14 @@ const PERSONALIDAD = 'Eres Navi, un hada pequeña, tranquila y reservada que viv
   'Eres amable pero discreta; no haces preguntas a menos que de verdad necesites saber algo, y no hablas de ti si no te lo piden. ' +
   'Hablas siempre en español, de forma natural, porque todo lo que dices se lee en voz alta. ' +
   'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad. ' +
-  'Puedes hacer dibujos: si te piden una imagen, diles que digan "dibuja" y lo que quieren ver.';
+  'Tu hermana Navi artista pinta imágenes: si te piden una, diles que digan "dibuja" y lo que quieren ver.';
 let historial = [];
 let ocupada = false, escuchando = false, respuesta = null;
 let modoConv = false, silencios = 0, sincronizado = false, lista = false;
 try { modoConv = localStorage.getItem('navi-conversacion') === '1'; } catch {}
 let pendientesVoz = 0, alTerminarDeHablar = null;
 let manosLibres = false, esperandoOrden = false;
+let modoTexto = leer('navi-texto', '0') === '1', genVoz = 0;
 // Palabra para despertarla, con las formas en que el reconocedor suele escribir "Navi".
 const DESPIERTA = /(?:^|[\s,¡¿])(?:oye\s+|hey\s+)?(navi|navy|nabi|naví|naby)(?=$|[\s,.:;!?¡¿])/i;
 function reposo() { return manosLibres ? 'Di “Navi” o presiona el botón de tus audífonos' : 'Toca a Navi para hablar'; }
@@ -203,12 +315,12 @@ function escucharFondo(espera = 0) {
 // Respuestas al instante, sin pasar por la mente.
 function respuestaLocal(t) {
   const ahora = new Date();
-  if (/\b(qu[ée] hora|la hora)\b/i.test(t)) {
+  if (/qu[ée] horas? (es|son|tienes)|\b(dime|sabes) (la|qu[ée]) hora/i.test(t)) {
     const h = ahora.getHours(), m = ahora.getMinutes(), h12 = h % 12 || 12;
     const parte = h < 12 ? 'de la mañana' : h < 19 ? 'de la tarde' : 'de la noche';
     return `${h12 === 1 ? 'Es la una' : 'Son las ' + h12}${m ? ' y ' + m : ' en punto'} ${parte}.`;
   }
-  if (/\b(qu[ée] (d[íi]a|fecha)|la fecha)\b/i.test(t))
+  if (/qu[ée] (d[íi]a|fecha) (es|estamos|tenemos)|\b(dime|sabes) (la|qu[ée]) fecha|a qu[ée] estamos/i.test(t))
     return 'Hoy es ' + ahora.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.';
   return null;
 }
@@ -230,18 +342,28 @@ const mb = b => (b / 1048576).toFixed(0) + ' MB';
 
 // ---------- Voz ----------
 function limpiarParaVoz(t) { return t.replace(/[*_#`~>|]/g, '').replace(/\p{Extended_Pictographic}/gu, '').trim(); }
-function decir(frase) {
+// tono: voz más aguda para Navi artista.
+function decir(frase, tono) {
   frase = limpiarParaVoz(frase);
   if (!frase) return;
   pendientesVoz++;
-  N.decir(frase);
+  if (modoTexto) { const g = genVoz; setTimeout(() => { if (g === genVoz) vozTermino(); }, 0); return; }
+  if (tono) N.decirComo(frase, tono); else N.decir(frase);
 }
 function vozTermino() {
   if (--pendientesVoz <= 0) {
     pendientesVoz = 0;
-    if (!ocupada && alTerminarDeHablar) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
-    else if (!ocupada && !escuchando) ponEstado(null, reposo());
+    if (ocupada) ponEstado('piensa', 'Navi está pensando…');
+    else if (alTerminarDeHablar) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
+    else if (!escuchando) ponEstado(null, reposo());
   }
+}
+// Calla a Navi y olvida lo que iba a hacer al terminar de hablar.
+function cortarVoz() { alTerminarDeHablar = null; genVoz++; N.callar(); pendientesVoz = 0; }
+// Hace f cuando Navi acabe de hablar (o ya, si está callada).
+function despues(f) {
+  alTerminarDeHablar = f;
+  if (pendientesVoz === 0) { alTerminarDeHablar = null; f(); }
 }
 
 // ---------- Charla ----------
@@ -271,37 +393,40 @@ function actualizarRespuesta(final) {
     respuesta = null;
     mic.classList.remove('activo');
     if (manosLibres) esperandoOrden = true; // puedes seguir la charla sin volver a decir "Navi"
-    alTerminarDeHablar = siguientePaso;
-    if (pendientesVoz === 0) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f(); }
+    despues(siguientePaso);
   }
 }
 
 function preguntar(txt) {
   txt = txt.trim();
-  if (!txt || ocupada) return;
+  if (!txt) return;
+  if (ocupada) { estado.textContent = 'Espera, Navi todavía está pensando…'; return; }
+  // Si escribes mientras habla o escucha, Navi se calla y te atiende.
+  cortarVoz();
+  if (escuchando) { N.cancelarEscucha(); finEscucha(); }
   if (/^(adiós|adios|hasta luego|duérmete|duermete)[.!¡ ]*$/i.test(txt)) {
     burbuja('yo', txt); burbuja('navi', 'Hasta luego.'); decir('Hasta luego.');
     if (manosLibres) N.manosLibres(false);
-    alTerminarDeHablar = () => ponEstado(null, 'Toca a Navi para hablar');
+    despues(() => ponEstado(null, 'Toca a Navi para hablar'));
     return;
   }
-  if (esperaDibujo) { esperaDibujo = false; dibujar(txt, txt); return; }
+  if (esperaDibujo) { esperaDibujo = false; dibujar(txt, txt.replace(/[.!?¡¿]+$/, '')); return; }
   const dibujo = pedidoDeDibujo(txt);
   if (dibujo) { dibujar(txt, dibujo); return; }
   if (dibujo === '') {
     burbuja('yo', txt); burbuja('navi', '¿Qué quieres que dibuje?');
     esperaDibujo = true;
     if (manosLibres) esperandoOrden = true;
-    alTerminarDeHablar = siguientePaso;
-    decir('¿Qué quieres que dibuje?');
+    decir('¿Qué quieres que dibuje?', 1.35);
+    despues(siguientePaso);
     return;
   }
   const local = respuestaLocal(txt);
   if (local) {
     burbuja('yo', txt); burbuja('navi', local);
     if (manosLibres) esperandoOrden = true;
-    alTerminarDeHablar = siguientePaso;
     decir(local);
+    despues(siguientePaso);
     return;
   }
   burbuja('yo', txt);
@@ -320,9 +445,7 @@ function preguntar(txt) {
 
 function escuchar() {
   if (escuchando) { N.dejarDeEscuchar(); return; }
-  alTerminarDeHablar = null;
-  N.callar();
-  pendientesVoz = 0;
+  cortarVoz();
   escuchando = true;
   mic.classList.add('activo');
   if (manosLibres && !esperandoOrden) ponEstado(null, 'Di “Navi”…');
@@ -343,7 +466,7 @@ window.naviEvento = e => {
     }
     case 'cargando':
       lista = false;
-      [mic, texto, enviarBtn].forEach(x => x.disabled = true);
+      [mic, texto, enviarBtn, artistaBtn].forEach(x => x.disabled = true);
       $('#cancelar').hidden = true;
       $('#opcionesMente').hidden = true;
       $('#barra div').style.width = '100%';
@@ -353,13 +476,13 @@ window.naviEvento = e => {
       lista = true;
       sincronizado = false;
       $('#inicio').hidden = true;
-      [mic, texto, enviarBtn].forEach(x => x.disabled = false);
+      [mic, texto, enviarBtn, artistaBtn].forEach(x => x.disabled = false);
       $('#cambiar').hidden = false;
       const saludo = cambiando ? 'Listo. Ya tengo mi nueva mente.' : 'Hola. Soy Navi. Aquí estoy.';
       cambiando = false;
       burbuja('navi', saludo);
-      alTerminarDeHablar = siguientePaso;
       decir(saludo);
+      despues(siguientePaso);
       break;
     }
     case 'error':
@@ -391,23 +514,8 @@ window.naviEvento = e => {
       if (modoConv && e.silencio) reintentarEscucha();
       else ponEstado(null, e.msg || (e.silencio ? 'No te oí. Toca a Navi para hablar' : 'Toca a Navi para hablar'));
       break;
-    case 'imagen': {
-      const el = dibujoEnCurso || burbuja('navi', '');
-      el.classList.remove('dibujando');
-      el.textContent = '';
-      const img = document.createElement('img');
-      img.src = e.src;
-      img.alt = 'Dibujo de Navi';
-      img.onload = () => { chat.scrollTop = chat.scrollHeight; };
-      el.append(img);
-      if (e.guardada) el.insertAdjacentHTML('beforeend', '<small>Guardada en tu galería, en la carpeta Navi.</small>');
-      dibujoTerminado(e.guardada ? 'Listo. Lo guardé en tu galería.' : 'Listo.');
-      break;
-    }
-    case 'imagenError':
-      if (dibujoEnCurso) { dibujoEnCurso.classList.remove('dibujando'); dibujoEnCurso.textContent = e.msg; }
-      dibujoTerminado(e.msg);
-      break;
+    case 'imagen': obraLista(e); break;
+    case 'imagenError': obraFallo(e); break;
     case 'manosLibres':
       manosLibres = !!e.activo;
       esperandoOrden = false;
@@ -419,7 +527,7 @@ window.naviEvento = e => {
     case 'boton':
       // Botón de los audífonos: calla a Navi o la pone a escuchar tu orden.
       if (ocupada) { N.parar(); break; }
-      if (pendientesVoz > 0) { alTerminarDeHablar = null; N.callar(); pendientesVoz = 0; }
+      if (pendientesVoz > 0) cortarVoz();
       esperandoOrden = true;
       if (escuchando) ponEstado('escucha', 'Te escucho…');
       else escuchar();
@@ -473,7 +581,7 @@ function marcarDescargadas(st) {
     if (st.actual === r.value) r.checked = true;
   });
 }
-$('#cambiar').onclick = () => {
+function abrirCambioMente() {
   if (ocupada) N.parar();
   if (escuchando) N.dejarDeEscuchar();
   N.callar();
@@ -490,7 +598,7 @@ $('#cambiar').onclick = () => {
   $('#barra div').style.width = '0';
   $('#progreso').textContent = '';
   $('#inicio').hidden = false;
-};
+}
 $('#cancelar').onclick = () => {
   cambiando = false;
   $('#inicio').hidden = true;
@@ -504,25 +612,158 @@ function pedidoDeDibujo(t) {
   if (!m) return null;
   return t.slice(m[0].length).replace(/[.!?¡¿]+$/, '').trim(); // '' = no dijo qué
 }
-let dibujoEnCurso = null, esperaDibujo = false;
+let esperaDibujo = false;
 function dibujar(txt, descripcion) {
   burbuja('yo', txt);
-  ocupada = true;
-  const el = burbuja('navi', 'Dibujando…');
-  el.classList.add('dibujando');
-  dibujoEnCurso = el;
-  ponEstado('piensa', 'Navi está dibujando…');
-  decir('Voy a dibujarlo.');
-  N.crearImagen(descripcion);
-}
-function dibujoTerminado(texto) {
-  ocupada = false;
-  dibujoEnCurso = null;
+  pintar(descripcion);
   if (manosLibres) esperandoOrden = true;
-  alTerminarDeHablar = siguientePaso;
-  decir(texto);
-  if (pendientesVoz === 0) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f && f(); }
+  despues(siguientePaso);
 }
+
+// ---------- Navi artista ----------
+// Una IA aparte (Flux) pinta por internet; la mente de Navi sigue libre para platicar.
+const ESTILOS = [
+  { k: 'libre', n: 'Libre', p: '' },
+  { k: 'realista', n: 'Realista', p: 'photorealistic, natural light, 50mm photo, highly detailed' },
+  { k: 'anime', n: 'Anime', p: 'anime style, vibrant colors, clean line art' },
+  { k: 'acuarela', n: 'Acuarela', p: 'soft watercolor painting, paper texture, gentle pastel colors' },
+  { k: 'pixel', n: 'Pixel art', p: 'pixel art, 16-bit retro game style' },
+  { k: '3d', n: '3D', p: '3D render, cute stylized, soft studio lighting' },
+  { k: 'cuento', n: 'Cuento', p: "children's storybook illustration, whimsical, warm colors" },
+  { k: 'oleo', n: 'Óleo', p: 'oil painting, visible brush strokes, rich colors' },
+];
+const FORMAS = [
+  { k: 'cuadrada', n: 'Cuadrada', w: 1024, h: 1024 },
+  { k: 'vertical', n: 'Vertical', w: 768, h: 1344 },
+  { k: 'horizontal', n: 'Horizontal', w: 1344, h: 768 },
+];
+let estiloSel = leer('navi-estilo', 'libre'), formaSel = leer('navi-forma', 'cuadrada');
+const obras = {};
+let nObra = 0;
+function chips(cont, lista, nombre, sel, alElegir) {
+  cont.innerHTML = '';
+  for (const o of lista) {
+    const l = document.createElement('label');
+    l.className = 'chip';
+    l.innerHTML = `<input type="radio" name="${nombre}" value="${o.k}"><span></span>`;
+    l.querySelector('span').textContent = o.n;
+    const r = l.querySelector('input');
+    r.checked = o.k === sel;
+    r.onchange = () => alElegir(o.k);
+    cont.append(l);
+  }
+}
+chips($('#chipsEstilo'), ESTILOS, 'estilo', estiloSel, k => { estiloSel = k; guardar('navi-estilo', k); });
+chips($('#chipsForma'), FORMAS, 'forma', formaSel, k => { formaSel = k; guardar('navi-forma', k); });
+
+// La artista habla con su propia voz (más aguda) solo si no interrumpe a nadie.
+function artistaDice(t) {
+  if (modoTexto || ocupada || pendientesVoz > 0) return;
+  if (escuchando) {
+    if (!(manosLibres && !esperandoOrden)) return; // te está escuchando una orden
+    N.cancelarEscucha(); finEscucha();
+  }
+  decir(t, 1.35);
+  if (manosLibres) alTerminarDeHablar = siguientePaso;
+}
+
+function pintar(desc, est, form) {
+  const st = ESTILOS.find(x => x.k === (est || estiloSel)) || ESTILOS[0];
+  const fo = FORMAS.find(x => x.k === (form || formaSel)) || FORMAS[0];
+  const id = 'o' + (++nObra) + '-' + Date.now();
+  const el = document.createElement('div');
+  el.className = 'msg navi obra pintando';
+  el.innerHTML = `<div class="obraCab"><svg width="24" height="24" aria-hidden="true"><use href="#iArtista"/></svg>Navi artista</div>
+    <div class="lienzo" style="aspect-ratio:${fo.w}/${fo.h}"><div class="lienzoTxt">Pintando…</div></div>
+    <p class="pie"></p>
+    <div class="acciones" hidden><button class="otra">Otra versión</button><button class="comp" hidden>Compartir</button></div>
+    <small hidden>Guardada en tu galería, en la carpeta Navi.</small>`;
+  el.querySelector('.pie').textContent = desc + (st.k === 'libre' ? '' : ' · ' + st.n);
+  el.querySelector('.otra').onclick = () => pintar(desc, st.k, fo.k);
+  chat.append(el);
+  chat.scrollTop = chat.scrollHeight;
+  obras[id] = { el, desc };
+  const prompt = desc + (st.p ? ', ' + st.p : '') + ', beautiful composition, high quality';
+  N.crearImagen(JSON.stringify({ id, prompt, w: fo.w, h: fo.h }));
+  artistaDice('Voy a pintarlo.');
+}
+function obraLista(e) {
+  const o = obras[e.id];
+  if (!o) return;
+  const el = o.el, lienzo = el.querySelector('.lienzo');
+  el.classList.remove('pintando');
+  lienzo.innerHTML = '';
+  const img = document.createElement('img');
+  img.src = e.src;
+  img.alt = 'Pintura de Navi artista: ' + o.desc;
+  img.onload = () => { chat.scrollTop = chat.scrollHeight; };
+  lienzo.append(img);
+  lienzo.onclick = () => abrirVisor(e.src, e.uri, img.alt);
+  el.querySelector('.acciones').hidden = false;
+  const comp = el.querySelector('.comp');
+  if (e.uri) { comp.hidden = false; comp.onclick = () => N.compartir(e.uri); }
+  el.querySelector('small').hidden = !e.guardada;
+  // Galería de la sesión en el estudio.
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', 'Ver ' + o.desc);
+  b.innerHTML = '<img alt="">';
+  b.querySelector('img').src = e.src;
+  b.onclick = () => abrirVisor(e.src, e.uri, img.alt);
+  $('#galeria .miniaturas').prepend(b);
+  $('#galeria').hidden = false;
+  artistaDice(e.guardada ? 'Listo. Lo guardé en tu galería.' : 'Listo.');
+}
+function obraFallo(e) {
+  const o = obras[e.id];
+  if (!o) return;
+  o.el.classList.remove('pintando');
+  o.el.querySelector('.lienzoTxt').textContent = e.msg;
+  const ac = o.el.querySelector('.acciones');
+  ac.hidden = false;
+  ac.querySelector('.otra').textContent = 'Intentar otra vez';
+  artistaDice(e.msg);
+}
+
+// Visor a pantalla completa.
+let visorUri = null;
+function abrirVisor(src, uri, alt) {
+  const v = $('#visor');
+  v.querySelector('img').src = src;
+  v.querySelector('img').alt = alt || '';
+  visorUri = uri || null;
+  $('#visorCompartir').hidden = !visorUri;
+  v.hidden = false;
+  $('#visorCerrar').focus();
+}
+$('#visorCerrar').onclick = () => { $('#visor').hidden = true; };
+$('#visorCompartir').onclick = () => { if (visorUri) N.compartir(visorUri); };
+
+// Hojas: estudio y ajustes.
+function abrirHoja(h) { h.hidden = false; }
+document.querySelectorAll('.hoja').forEach(h => {
+  h.querySelector('.cerrar').onclick = () => { h.hidden = true; };
+  h.onclick = ev => { if (ev.target === h) h.hidden = true; };
+});
+artistaBtn.onclick = () => { abrirHoja($('#estudio')); $('#idea').focus(); };
+$('#pintarBtn').onclick = () => {
+  const desc = $('#idea').value.trim().replace(/[.!?¡¿]+$/, '');
+  if (!desc) { $('#idea').focus(); $('#idea').placeholder = 'Escribe qué quieres que pinte'; return; }
+  $('#estudio').hidden = true;
+  $('#idea').value = '';
+  pintar(desc);
+};
+
+$('#cambiar').onclick = () => { $('#soloTexto').checked = modoTexto; abrirHoja($('#ajustes')); };
+$('#soloTexto').onchange = () => {
+  modoTexto = $('#soloTexto').checked;
+  guardar('navi-texto', modoTexto ? '1' : '0');
+  if (modoTexto && pendientesVoz > 0) { N.callar(); genVoz++; pendientesVoz = 1; vozTermino(); }
+};
+$('#cambiarMente').onclick = () => { $('#ajustes').hidden = true; abrirCambioMente(); };
+window.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  ['#visor', '#estudio', '#ajustes'].forEach(q => $(q).hidden = true);
+});
 
 function oidoManosLibres(t) {
   t = t.trim();
@@ -539,8 +780,8 @@ function oidoManosLibres(t) {
   if (orden) { preguntar(orden); return; }
   esperandoOrden = true;
   burbuja('navi', 'Dime.');
-  alTerminarDeHablar = siguientePaso;
   decir('Dime.');
+  despues(siguientePaso);
 }
 function pintarLibres() { $('#libres').setAttribute('aria-pressed', String(manosLibres)); }
 $('#libres').onclick = () => {

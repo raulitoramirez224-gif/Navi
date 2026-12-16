@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
                 @Override public void onStart(String id) { evento("hablaInicio", null); }
                 @Override public void onDone(String id) { fraseTermino(); evento("hablaFin", null); }
                 @Override public void onError(String id) { fraseTermino(); evento("hablaFin", null); }
-                @Override public void onStop(String id, boolean interrumpido) { fraseTermino(); evento("hablaFin", null); }
+                @Override public void onStop(String id, boolean interrumpido) { fraseTermino(); }
             });
             ttsListo = true;
         });
@@ -154,14 +154,25 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- imágenes
     // Las imágenes se crean en internet con Pollinations (gratis, sin cuenta) y se guardan en la galería.
-    private void crearImagen(String descripcion) {
+    private void crearImagen(String pedidoJson) {
+        final String id, descripcion;
+        final int ancho, alto;
+        try {
+            JSONObject p = new JSONObject(pedidoJson);
+            id = p.getString("id");
+            descripcion = p.getString("prompt");
+            ancho = p.optInt("w", 1024);
+            alto = p.optInt("h", 1024);
+        } catch (Exception e) {
+            return;
+        }
         hiloImagen.execute(() -> {
             String ultimo = "";
             for (int intento = 0; intento < 3; intento++) {
                 try {
                     String url = "https://image.pollinations.ai/prompt/"
                         + java.net.URLEncoder.encode(descripcion, "UTF-8").replace("+", "%20")
-                        + "?width=768&height=768&nologo=true&enhance=true&model=flux&seed=" + (int) (Math.random() * 1e9);
+                        + "?width=" + ancho + "&height=" + alto + "&nologo=true&enhance=true&model=flux&seed=" + (int) (Math.random() * 1e9);
                     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                     c.setInstanceFollowRedirects(true);
                     c.setConnectTimeout(20000);
@@ -179,22 +190,24 @@ public class MainActivity extends Activity {
                         while ((n = in.read(b)) > 0) buf.write(b, 0, n);
                     }
                     byte[] datos = buf.toByteArray();
-                    boolean guardada = guardarEnGaleria(datos, tipo);
+                    Uri guardada = guardarEnGaleria(datos, tipo);
                     String b64 = android.util.Base64.encodeToString(datos, android.util.Base64.NO_WRAP);
-                    evento("imagen", obj("src", "data:" + tipo + ";base64," + b64, "guardada", guardada));
+                    evento("imagen", obj("id", id, "src", "data:" + tipo + ";base64," + b64,
+                        "guardada", guardada != null, "uri", guardada == null ? "" : guardada.toString()));
                     return;
                 } catch (java.net.UnknownHostException e) {
-                    evento("imagenError", obj("msg", "Para dibujar necesito internet."));
+                    evento("imagenError", obj("id", id, "msg", "Para pintar necesito internet."));
                     return;
                 } catch (Exception e) {
                     ultimo = e.getMessage() == null ? e.toString() : e.getMessage();
                 }
             }
-            evento("imagenError", obj("msg", "No pude dibujarlo ahora. Inténtalo en un momento.", "detalle", ultimo));
+            evento("imagenError", obj("id", id, "msg", "No pude pintarlo ahora. Inténtalo en un momento.", "detalle", ultimo));
         });
     }
 
-    private boolean guardarEnGaleria(byte[] datos, String tipo) {
+    /** Guarda en Imágenes/Navi. Devuelve su dirección para compartirla, o null. */
+    private Uri guardarEnGaleria(byte[] datos, String tipo) {
         String ext = tipo.contains("png") ? ".png" : tipo.contains("webp") ? ".webp" : ".jpg";
         String nombre = "navi-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()) + ext;
         try {
@@ -204,16 +217,13 @@ public class MainActivity extends Activity {
                 v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, tipo);
                 v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Navi");
                 Uri u = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-                if (u == null) return false;
+                if (u == null) return null;
                 try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(datos); }
-                return true;
+                return u;
             }
-            File dir = new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "Navi");
-            if (!dir.exists() && !dir.mkdirs()) return false;
-            try (OutputStream o = new FileOutputStream(new File(dir, nombre))) { o.write(datos); }
-            return true;
+            return null; // Android 9: sin galería compartida
         } catch (Exception e) {
-            return false;
+            return null;
         }
     }
 
@@ -397,6 +407,7 @@ public class MainActivity extends Activity {
     // de voz de Google, que funciona en casi todos los Android.
     private boolean usarVentana = false;
     private boolean reintentado = false;
+    private volatile boolean escuchaCancelada = false;
 
     private Intent intentoVoz() {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -448,6 +459,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (tts != null) tts.stop();
+        escuchaCancelada = false;
         if (usarVentana || !SpeechRecognizer.isRecognitionAvailable(this)) { abrirVentanaVoz(); return; }
         if (oido == null) {
             oido = SpeechRecognizer.createSpeechRecognizer(this);
@@ -459,6 +471,7 @@ public class MainActivity extends Activity {
                 @Override public void onEndOfSpeech() {}
                 @Override public void onEvent(int t, Bundle p) {}
                 @Override public void onError(int e) {
+                    if (escuchaCancelada) return;
                     boolean silencio = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
                     if (silencio) { reintentado = false; evento("oidoError", obj("silencio", true, "codigo", e, "msg", "")); return; }
                     // Cualquier otro error deja al reconocedor en mal estado: se crea uno nuevo.
@@ -485,6 +498,7 @@ public class MainActivity extends Activity {
                 }
                 @Override public void onResults(Bundle r) {
                     reintentado = false;
+                    if (escuchaCancelada) return;
                     ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     evento("oido", obj("texto", l != null && !l.isEmpty() ? l.get(0) : ""));
                 }
@@ -545,8 +559,11 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void escuchar() { runOnUiThread(MainActivity.this::escuchar); }
         @JavascriptInterface public void dejarDeEscuchar() { runOnUiThread(() -> { if (oido != null) oido.stopListening(); }); }
-        @JavascriptInterface public void decir(String texto) {
+        @JavascriptInterface public void decir(String texto) { decirCon(texto, 1.15f); }
+        @JavascriptInterface public void decirComo(String texto, float tono) { decirCon(texto, tono); }
+        private void decirCon(String texto, float tono) {
             if (!ttsListo) { evento("hablaFin", null); return; }
+            tts.setPitch(tono);
             synchronized (candadoVoz) {
                 if (frasesPendientes++ == 0) audio.requestAudioFocus(foco);
             }
@@ -566,7 +583,21 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void parar() { Motor.parar(); }
-        @JavascriptInterface public void crearImagen(String descripcion) { MainActivity.this.crearImagen(descripcion); }
+        @JavascriptInterface public void crearImagen(String pedido) { MainActivity.this.crearImagen(pedido); }
+        @JavascriptInterface public void compartir(String uri) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("image/*")
+                        .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(i, "Compartir dibujo"));
+                } catch (Exception ignored) {}
+            });
+        }
+        @JavascriptInterface public void cancelarEscucha() {
+            escuchaCancelada = true;
+            runOnUiThread(() -> { if (oido != null) oido.cancel(); });
+        }
     }
 
     @Override

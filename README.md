@@ -79,10 +79,18 @@ La primera vez descarga la mente: ligera (Qwen 3.5 0.8B), completa (2B) o **ultr
 celulares de gama alta con 8 GB de RAM o más). Con el engrane de arriba puedes cambiar de mente cuando quieras, y la descarga se reanuda si se corta.
 También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
 
-**Dibujos:** di o escribe "Navi, dibuja un gato astronauta" (también "hazme una imagen de…",
-"pinta…", "crea una foto de…"). Navi la crea con [Pollinations](https://pollinations.ai) (necesita
-internet, gratis y sin cuenta), la muestra en la charla y la guarda en la galería, en la carpeta *Navi*.
-En la versión web, toca la imagen para abrirla y guardarla.
+**Navi artista (dibujos):** es una IA aparte, solo para pintar (el modelo de imágenes Flux, por
+[Pollinations](https://pollinations.ai): necesita internet, gratis y sin cuenta). Mientras pinta,
+Navi sigue libre para platicar. Úsala de dos formas:
+- Di o escribe "Navi, dibuja un gato astronauta" (también "hazme una imagen de…", "pinta…", "crea una foto de…").
+- Toca el hada dorada junto al cuadro de texto: escribe qué quieres, elige un estilo (Realista, Anime,
+  Acuarela, Pixel art, 3D, Cuento, Óleo) y una forma (cuadrada, vertical u horizontal), y toca *Pintar*.
+  El estilo y la forma que elijas también se usan cuando le pides un dibujo con la voz.
+
+Cada obra aparece en la charla con *Otra versión* y *Compartir*; tócala para verla en grande. Se
+guarda en la galería, en la carpeta *Navi*. En la versión web, toca la imagen para abrirla y guardarla.
+
+**Solo texto:** en el engrane, activa *Solo texto* y Navi contesta solo por escrito, sin hablar.
 
 **Manos libres (como Jarvis):** toca *Manos libres* y Navi sigue escuchando aunque apagues la
 pantalla o uses otras apps (verás una notificación "Navi te escucha"). Di "Navi" y tu pregunta,

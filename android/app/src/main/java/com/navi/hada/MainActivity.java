@@ -72,7 +72,6 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final ExecutorService hiloMente = Executors.newSingleThreadExecutor();
     private final ExecutorService hiloDescarga = Executors.newSingleThreadExecutor();
-    private final ExecutorService hiloImagen = Executors.newSingleThreadExecutor();
     private volatile boolean mente_lista = false;
 
     private TextToSpeech tts;
@@ -153,80 +152,6 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- imágenes
-    // Las imágenes se crean en internet con Pollinations (gratis, sin cuenta) y se guardan en la galería.
-    private void crearImagen(String pedidoJson) {
-        final String id, descripcion;
-        final int ancho, alto;
-        try {
-            JSONObject p = new JSONObject(pedidoJson);
-            id = p.getString("id");
-            descripcion = p.getString("prompt");
-            ancho = p.optInt("w", 1024);
-            alto = p.optInt("h", 1024);
-        } catch (Exception e) {
-            return;
-        }
-        hiloImagen.execute(() -> {
-            String ultimo = "";
-            for (int intento = 0; intento < 3; intento++) {
-                try {
-                    String url = "https://image.pollinations.ai/prompt/"
-                        + java.net.URLEncoder.encode(descripcion, "UTF-8").replace("+", "%20")
-                        + "?width=" + ancho + "&height=" + alto + "&nologo=true&enhance=true&model=flux&seed=" + (int) (Math.random() * 1e9);
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setInstanceFollowRedirects(true);
-                    c.setConnectTimeout(20000);
-                    c.setReadTimeout(120000);
-                    c.setRequestProperty("User-Agent", "Navi-Android");
-                    int codigo = c.getResponseCode();
-                    if (codigo == 429) { c.disconnect(); ultimo = "muchas imágenes seguidas"; Thread.sleep(16000); continue; }
-                    String tipo = c.getContentType();
-                    if (codigo != 200 || tipo == null || !tipo.startsWith("image/")) {
-                        c.disconnect(); ultimo = "HTTP " + codigo; Thread.sleep(3000); continue;
-                    }
-                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
-                    try (InputStream in = c.getInputStream()) {
-                        byte[] b = new byte[1 << 15]; int n;
-                        while ((n = in.read(b)) > 0) buf.write(b, 0, n);
-                    }
-                    byte[] datos = buf.toByteArray();
-                    Uri guardada = guardarEnGaleria(datos, tipo);
-                    String b64 = android.util.Base64.encodeToString(datos, android.util.Base64.NO_WRAP);
-                    evento("imagen", obj("id", id, "src", "data:" + tipo + ";base64," + b64,
-                        "guardada", guardada != null, "uri", guardada == null ? "" : guardada.toString()));
-                    return;
-                } catch (java.net.UnknownHostException e) {
-                    evento("imagenError", obj("id", id, "msg", "Para pintar necesito internet."));
-                    return;
-                } catch (Exception e) {
-                    ultimo = e.getMessage() == null ? e.toString() : e.getMessage();
-                }
-            }
-            evento("imagenError", obj("id", id, "msg", "No pude pintarlo ahora. Inténtalo en un momento.", "detalle", ultimo));
-        });
-    }
-
-    /** Guarda en Imágenes/Navi. Devuelve su dirección para compartirla, o null. */
-    private Uri guardarEnGaleria(byte[] datos, String tipo) {
-        String ext = tipo.contains("png") ? ".png" : tipo.contains("webp") ? ".webp" : ".jpg";
-        String nombre = "navi-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()) + ext;
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 29) {
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, nombre);
-                v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, tipo);
-                v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Navi");
-                Uri u = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-                if (u == null) return null;
-                try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(datos); }
-                return u;
-            }
-            return null; // Android 9: sin galería compartida
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
     // ---------------------------------------------------------------- manos libres
     private void manosLibres(boolean si) {
         if (!si) { NaviServicio.detener(this); return; }
@@ -583,17 +508,6 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void parar() { Motor.parar(); }
-        @JavascriptInterface public void crearImagen(String pedido) { MainActivity.this.crearImagen(pedido); }
-        @JavascriptInterface public void compartir(String uri) {
-            runOnUiThread(() -> {
-                try {
-                    Intent i = new Intent(Intent.ACTION_SEND).setType("image/*")
-                        .putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(i, "Compartir dibujo"));
-                } catch (Exception ignored) {}
-            });
-        }
         @JavascriptInterface public void cancelarEscucha() {
             escuchaCancelada = true;
             runOnUiThread(() -> { if (oido != null) oido.cancel(); });

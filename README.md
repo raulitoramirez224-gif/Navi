@@ -79,6 +79,11 @@ La primera vez descarga la mente: ligera (Qwen 3.5 0.8B), completa (2B) o **ultr
 celulares de gama alta con 8 GB de RAM o más). Con el engrane de arriba puedes cambiar de mente cuando quieras, y la descarga se reanuda si se corta.
 También puedes elegir un archivo `.gguf` que ya tengas. Después Navi piensa sin internet.
 
+**Dibujos:** di o escribe "Navi, dibuja un gato astronauta" (también "hazme una imagen de…",
+"pinta…", "crea una foto de…"). Navi la crea con [Pollinations](https://pollinations.ai) (necesita
+internet, gratis y sin cuenta), la muestra en la charla y la guarda en la galería, en la carpeta *Navi*.
+En la versión web, toca la imagen para abrirla y guardarla.
+
 **Manos libres (como Jarvis):** toca *Manos libres* y Navi sigue escuchando aunque apagues la
 pantalla o uses otras apps (verás una notificación "Navi te escucha"). Di "Navi" y tu pregunta,
 por ejemplo "Navi, ¿qué hora es?". Si solo dices "Navi", contesta "Dime" y espera. Después de

@@ -147,6 +147,10 @@ footer{position:relative;z-index:1;display:flex;gap:10px;align-items:center;padd
 <style>
 #modo{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--mint);background:transparent;color:var(--mint);font-size:15px;font-weight:500;cursor:pointer}
 #modo[aria-pressed=true]{background:var(--mint);color:#1a0f2e}
+#chat .msg img{display:block;width:100%;max-width:320px;border-radius:14px;margin-top:4px}
+#chat .msg small{display:block;margin-top:6px;font-size:13px;color:var(--soft)}
+#chat .msg.dibujando::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid var(--mint);border-right-color:transparent;border-radius:50%;animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 #libres{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #7fd4ff;background:transparent;color:#7fd4ff;font-size:15px;font-weight:500;cursor:pointer}
 #libres[aria-pressed=true]{background:#7fd4ff;color:#1a0f2e}
 #modo,#libres{padding:0 12px;font-size:14px;white-space:nowrap}
@@ -176,7 +180,8 @@ const PERSONALIDAD = 'Eres Navi, un hada pequeña, tranquila y reservada que viv
   'Hablas poco y con calma: contestas en una o dos frases cortas, sin exagerar el entusiasmo y sin signos de exclamación. ' +
   'Eres amable pero discreta; no haces preguntas a menos que de verdad necesites saber algo, y no hablas de ti si no te lo piden. ' +
   'Hablas siempre en español, de forma natural, porque todo lo que dices se lee en voz alta. ' +
-  'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad.';
+  'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad. ' +
+  'Puedes hacer dibujos: si te piden una imagen, diles que digan "dibuja" y lo que quieren ver.';
 let historial = [];
 let ocupada = false, escuchando = false, respuesta = null;
 let modoConv = false, silencios = 0, sincronizado = false, lista = false;
@@ -280,6 +285,17 @@ function preguntar(txt) {
     alTerminarDeHablar = () => ponEstado(null, 'Toca a Navi para hablar');
     return;
   }
+  if (esperaDibujo) { esperaDibujo = false; dibujar(txt, txt); return; }
+  const dibujo = pedidoDeDibujo(txt);
+  if (dibujo) { dibujar(txt, dibujo); return; }
+  if (dibujo === '') {
+    burbuja('yo', txt); burbuja('navi', '¿Qué quieres que dibuje?');
+    esperaDibujo = true;
+    if (manosLibres) esperandoOrden = true;
+    alTerminarDeHablar = siguientePaso;
+    decir('¿Qué quieres que dibuje?');
+    return;
+  }
   const local = respuestaLocal(txt);
   if (local) {
     burbuja('yo', txt); burbuja('navi', local);
@@ -375,6 +391,23 @@ window.naviEvento = e => {
       if (modoConv && e.silencio) reintentarEscucha();
       else ponEstado(null, e.msg || (e.silencio ? 'No te oí. Toca a Navi para hablar' : 'Toca a Navi para hablar'));
       break;
+    case 'imagen': {
+      const el = dibujoEnCurso || burbuja('navi', '');
+      el.classList.remove('dibujando');
+      el.textContent = '';
+      const img = document.createElement('img');
+      img.src = e.src;
+      img.alt = 'Dibujo de Navi';
+      img.onload = () => { chat.scrollTop = chat.scrollHeight; };
+      el.append(img);
+      if (e.guardada) el.insertAdjacentHTML('beforeend', '<small>Guardada en tu galería, en la carpeta Navi.</small>');
+      dibujoTerminado(e.guardada ? 'Listo. Lo guardé en tu galería.' : 'Listo.');
+      break;
+    }
+    case 'imagenError':
+      if (dibujoEnCurso) { dibujoEnCurso.classList.remove('dibujando'); dibujoEnCurso.textContent = e.msg; }
+      dibujoTerminado(e.msg);
+      break;
     case 'manosLibres':
       manosLibres = !!e.activo;
       esperandoOrden = false;
@@ -464,11 +497,43 @@ $('#cancelar').onclick = () => {
   if (!lista && leerEstado().guardada) { $('#inicio').hidden = false; $('#tituloInicio').textContent = 'Navi está despertando…'; N.despertarGuardada(); }
 };
 
+// ---------- Dibujos ----------
+const PIDE_DIBUJO = /^(?:por favor\s+)?(?:(?:dib[uú]ja(?:me|nos)?|p[ií]nta(?:me|nos)?)|(?:(?:crea|haz|genera|hazme|cr[eé]ame|gen[eé]rame|quiero|dame|mu[eé]strame)\s+(?:un|una|el|la)?\s*(?:imagen|dibujo|foto|ilustraci[oó]n|pintura)))(?:\s+(?:del|de|con|sobre|que sea)(?=\s|$))?\s*/i;
+function pedidoDeDibujo(t) {
+  const m = t.match(PIDE_DIBUJO);
+  if (!m) return null;
+  return t.slice(m[0].length).replace(/[.!?¡¿]+$/, '').trim(); // '' = no dijo qué
+}
+let dibujoEnCurso = null, esperaDibujo = false;
+function dibujar(txt, descripcion) {
+  burbuja('yo', txt);
+  ocupada = true;
+  const el = burbuja('navi', 'Dibujando…');
+  el.classList.add('dibujando');
+  dibujoEnCurso = el;
+  ponEstado('piensa', 'Navi está dibujando…');
+  decir('Voy a dibujarlo.');
+  N.crearImagen(descripcion);
+}
+function dibujoTerminado(texto) {
+  ocupada = false;
+  dibujoEnCurso = null;
+  if (manosLibres) esperandoOrden = true;
+  alTerminarDeHablar = siguientePaso;
+  decir(texto);
+  if (pendientesVoz === 0) { const f = alTerminarDeHablar; alTerminarDeHablar = null; f && f(); }
+}
+
 function oidoManosLibres(t) {
   t = t.trim();
   if (!t) { esperandoOrden = false; ponEstado(null, reposo()); escucharFondo(150); return; }
-  if (esperandoOrden) { esperandoOrden = false; silencios = 0; preguntar(t); return; }
   const m = t.match(DESPIERTA);
+  if (esperandoOrden) {
+    esperandoOrden = false; silencios = 0;
+    // Si de todos modos dijo "Navi, …" al principio, se quita su nombre.
+    preguntar(m && m.index === 0 ? (t.slice(m[0].length).replace(/^[\s,.:;!?¡¿]+/, '') || t) : t);
+    return;
+  }
   if (!m) { escucharFondo(150); return; } // no le hablaban a Navi
   const orden = t.slice(m.index + m[0].length).replace(/^[\s,.:;!?¡¿]+/, '');
   if (orden) { preguntar(orden); return; }

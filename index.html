@@ -54,6 +54,8 @@ main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align
 .escucha .ala{animation-duration:.18s}
 #estado{margin:2px 0 8px;color:var(--mint);font-weight:500;min-height:1.5em;text-align:center;padding:0 16px}
 #chat{flex:1;width:100%;max-width:640px;overflow-y:auto;padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.msg img{display:block;width:100%;max-width:320px;border-radius:14px;margin-top:4px}
+.msg small{display:block;margin-top:6px;font-size:13px;color:var(--soft)}
 .msg{max-width:85%;padding:10px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.yo{align-self:flex-end;background:rgba(255,143,192,.18);border-color:rgba(255,143,192,.35);border-bottom-right-radius:6px}
 .msg.navi{align-self:flex-start;border-bottom-left-radius:6px}
@@ -173,7 +175,8 @@ const PERSONALIDAD = 'Eres Navi, un hada pequeña, tranquila y reservada que viv
   'Hablas poco y con calma: contestas en una o dos frases cortas, sin exagerar el entusiasmo y sin signos de exclamación. ' +
   'Eres amable pero discreta; no haces preguntas a menos que de verdad necesites saber algo, y no hablas de ti si no te lo piden. ' +
   'Hablas siempre en español, de forma natural, porque todo lo que dices se lee en voz alta. ' +
-  'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad.';
+  'No uses listas, markdown, emojis ni símbolos. Si no sabes algo, dilo con sinceridad. ' +
+  'Puedes hacer dibujos: si te piden una imagen, diles que digan "dibuja" y lo que quieren ver.';
 const lang = (navigator.language || '').toLowerCase().startsWith('es') ? navigator.language : 'es-MX';
 let historial = [];
 let ocupada = false;
@@ -361,12 +364,60 @@ function actualizarRespuesta(final) {
   }
 }
 
+// ---------- Dibujos (se crean en internet con Pollinations) ----------
+const PIDE_DIBUJO = /^(?:por favor\s+)?(?:(?:dib[uú]ja(?:me|nos)?|p[ií]nta(?:me|nos)?)|(?:(?:crea|haz|genera|hazme|cr[eé]ame|gen[eé]rame|quiero|dame|mu[eé]strame)\s+(?:un|una|el|la)?\s*(?:imagen|dibujo|foto|ilustraci[oó]n|pintura)))(?:\s+(?:del|de|con|sobre|que sea)(?=\s|$))?\s*/i;
+function pedidoDeDibujo(t) {
+  const m = t.match(PIDE_DIBUJO);
+  if (!m) return null;
+  return t.slice(m[0].length).replace(/[.!?¡¿]+$/, '').trim(); // '' = no dijo qué
+}
+let esperaDibujo = false;
+function despuesDeDibujo() {
+  alTerminarDeHablar = () => { if ($('#continuo').checked) escuchar(); else ponEstado(null, 'Toca el botón para hablar'); };
+}
+function dibujar(txt, descripcion) {
+  burbuja('yo', txt);
+  ocupada = true;
+  const el = burbuja('navi', 'Dibujando…');
+  ponEstado('piensa', 'Navi está dibujando…');
+  decir('Voy a dibujarlo.');
+  const img = new Image();
+  img.alt = 'Dibujo de Navi: ' + descripcion;
+  img.src = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(descripcion) +
+    '?width=768&height=768&nologo=true&enhance=true&model=flux&seed=' + Math.floor(Math.random() * 1e9);
+  const fin = (ok) => {
+    ocupada = false;
+    el.textContent = '';
+    if (ok) {
+      const a = document.createElement('a');
+      a.href = img.src; a.target = '_blank'; a.rel = 'noopener'; a.append(img);
+      el.append(a);
+      el.insertAdjacentHTML('beforeend', '<small>Toca la imagen para abrirla y guardarla.</small>');
+    } else el.textContent = 'No pude dibujarlo ahora. Revisa tu internet o inténtalo en un momento.';
+    chat.scrollTop = chat.scrollHeight;
+    despuesDeDibujo();
+    decir(ok ? 'Listo.' : 'No pude dibujarlo ahora.');
+  };
+  img.onload = () => fin(true);
+  img.onerror = () => fin(false);
+}
+
 function preguntar(txt) {
   txt = txt.trim();
   if (!txt || ocupada) return;
   if (/^(adiós|adios|hasta luego|duérmete|duermete)[.!¡ ]*$/i.test(txt)) {
     burbuja('yo', txt); burbuja('navi', 'Hasta luego.'); decir('Hasta luego.');
     alTerminarDeHablar = () => ponEstado(null, 'Toca el botón para hablar');
+    return;
+  }
+  if (esperaDibujo) { esperaDibujo = false; dibujar(txt, txt); return; }
+  const dibujo = pedidoDeDibujo(txt);
+  if (dibujo) { dibujar(txt, dibujo); return; }
+  if (dibujo === '') {
+    burbuja('yo', txt); burbuja('navi', '¿Qué quieres que dibuje?');
+    esperaDibujo = true;
+    despuesDeDibujo();
+    decir('¿Qué quieres que dibuje?');
     return;
   }
   burbuja('yo', txt);

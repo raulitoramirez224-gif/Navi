@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final ExecutorService hiloMente = Executors.newSingleThreadExecutor();
     private final ExecutorService hiloDescarga = Executors.newSingleThreadExecutor();
+    private final ExecutorService hiloImagen = Executors.newSingleThreadExecutor();
     private volatile boolean mente_lista = false;
 
     private TextToSpeech tts;
@@ -148,6 +149,71 @@ public class MainActivity extends Activity {
         synchronized (candadoVoz) {
             if (frasesPendientes > 0) frasesPendientes--;
             if (frasesPendientes == 0) audio.abandonAudioFocusRequest(foco);
+        }
+    }
+
+    // ---------------------------------------------------------------- imágenes
+    // Las imágenes se crean en internet con Pollinations (gratis, sin cuenta) y se guardan en la galería.
+    private void crearImagen(String descripcion) {
+        hiloImagen.execute(() -> {
+            String ultimo = "";
+            for (int intento = 0; intento < 3; intento++) {
+                try {
+                    String url = "https://image.pollinations.ai/prompt/"
+                        + java.net.URLEncoder.encode(descripcion, "UTF-8").replace("+", "%20")
+                        + "?width=768&height=768&nologo=true&enhance=true&model=flux&seed=" + (int) (Math.random() * 1e9);
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(120000);
+                    c.setRequestProperty("User-Agent", "Navi-Android");
+                    int codigo = c.getResponseCode();
+                    if (codigo == 429) { c.disconnect(); ultimo = "muchas imágenes seguidas"; Thread.sleep(16000); continue; }
+                    String tipo = c.getContentType();
+                    if (codigo != 200 || tipo == null || !tipo.startsWith("image/")) {
+                        c.disconnect(); ultimo = "HTTP " + codigo; Thread.sleep(3000); continue;
+                    }
+                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                    try (InputStream in = c.getInputStream()) {
+                        byte[] b = new byte[1 << 15]; int n;
+                        while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                    }
+                    byte[] datos = buf.toByteArray();
+                    boolean guardada = guardarEnGaleria(datos, tipo);
+                    String b64 = android.util.Base64.encodeToString(datos, android.util.Base64.NO_WRAP);
+                    evento("imagen", obj("src", "data:" + tipo + ";base64," + b64, "guardada", guardada));
+                    return;
+                } catch (java.net.UnknownHostException e) {
+                    evento("imagenError", obj("msg", "Para dibujar necesito internet."));
+                    return;
+                } catch (Exception e) {
+                    ultimo = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+            }
+            evento("imagenError", obj("msg", "No pude dibujarlo ahora. Inténtalo en un momento.", "detalle", ultimo));
+        });
+    }
+
+    private boolean guardarEnGaleria(byte[] datos, String tipo) {
+        String ext = tipo.contains("png") ? ".png" : tipo.contains("webp") ? ".webp" : ".jpg";
+        String nombre = "navi-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()) + ext;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, nombre);
+                v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, tipo);
+                v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Navi");
+                Uri u = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return false;
+                try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(datos); }
+                return true;
+            }
+            File dir = new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "Navi");
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            try (OutputStream o = new FileOutputStream(new File(dir, nombre))) { o.write(datos); }
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -500,6 +566,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void parar() { Motor.parar(); }
+        @JavascriptInterface public void crearImagen(String descripcion) { MainActivity.this.crearImagen(descripcion); }
     }
 
     @Override
